@@ -18,7 +18,7 @@ from collections import defaultdict
 
 from django.core.management.base import BaseCommand
 from django.db import transaction
-from django.db.models import Count
+from django.db.models import Count, Q
 
 from students.models import (
     ExamMark,
@@ -98,7 +98,20 @@ class Command(BaseCommand):
                 f'  KEEP   [{keeper.code}] {keeper.name} '
                 f'(full marks {keeper.full_marks}, {usage[keeper.pk]} reference(s))'
             )
+            # A subject that is one of the two parts of a combined subject is
+            # protected by the database (deleting it would break the combined
+            # subject), so it is reported and left alone.
+            mergeable = []
             for dupe in dupes:
+                used_by = list(Subject.objects.filter(
+                    Q(component_first=dupe) | Q(component_second=dupe),
+                ).values_list('name', flat=True))
+                if used_by:
+                    self.stdout.write(self.style.WARNING(
+                        f'  SKIP   [{dupe.code}] {dupe.name} — it is one of the two subjects of the '
+                        f'combined subject(s) {", ".join(used_by)}. Edit or delete the combined subject first.'
+                    ))
+                    continue
                 warn = ''
                 if dupe.full_marks != keeper.full_marks:
                     warn = self.style.ERROR(
@@ -108,10 +121,11 @@ class Command(BaseCommand):
                     f'  MERGE  [{dupe.code}] {dupe.name} '
                     f'({usage[dupe.pk]} reference(s)){warn}'
                 )
+                mergeable.append(dupe)
 
             if apply_changes:
                 with transaction.atomic():
-                    for dupe in dupes:
+                    for dupe in mergeable:
                         # Repoint references at the keeper. Where a unique
                         # constraint would be violated the keeper already has
                         # the equivalent row, so the duplicate one is dropped.
@@ -153,7 +167,7 @@ class Command(BaseCommand):
                         dupe.delete()
                         total_removed += 1
             else:
-                total_removed += len(dupes)
+                total_removed += len(mergeable)
 
             self.stdout.write('')
 

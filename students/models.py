@@ -795,6 +795,26 @@ class Subject(MarksConfigMixin):
         default=0,
         help_text='Lower numbers appear first in result sheets and subject lists. Use this to control the serial order of subjects.',
     )
+    # ---- Combined subject (দুইটি বিষয় যোগ হয়ে একটি নতুন নাম) ----------------
+    # A combined subject is a normal subject row in every respect — it is
+    # assigned to a class, marked, graded and printed like any other — except
+    # that its mark is entered as two numbers, one per component subject, and
+    # the two are added up. Only the total is stored, so everything that reads
+    # ExamMark keeps working unchanged.
+    is_combined = models.BooleanField(
+        default=False,
+        help_text='True when this subject is the sum of two other subjects entered under this name.',
+    )
+    component_first = models.ForeignKey(
+        'self', on_delete=models.PROTECT, null=True, blank=True,
+        related_name='combined_as_first',
+        help_text='First of the two subjects whose marks are added up (combined subjects only).',
+    )
+    component_second = models.ForeignKey(
+        'self', on_delete=models.PROTECT, null=True, blank=True,
+        related_name='combined_as_second',
+        help_text='Second of the two subjects whose marks are added up (combined subjects only).',
+    )
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
         null=True, blank=True, related_name='subjects_created'
@@ -805,6 +825,48 @@ class Subject(MarksConfigMixin):
 
     def __str__(self):
         return self.name
+
+    @property
+    def components(self):
+        """The two subjects whose marks this subject adds up, in entry order.
+
+        Empty for an ordinary subject. Callers that resolve many subjects at
+        once should ``select_related('component_first', 'component_second')``.
+        """
+        if not self.is_combined:
+            return []
+        return [
+            component for component in (self.component_first, self.component_second)
+            if component is not None
+        ]
+
+    def clean(self):
+        super().clean()
+        errors = {}
+        if self.is_combined:
+            first, second = self.component_first, self.component_second
+            if first is None or second is None:
+                errors['component_first'] = 'A combined subject needs both of its two subjects.'
+            elif first.pk == second.pk:
+                errors['component_second'] = 'Pick two different subjects to combine.'
+            else:
+                for field, component in (('component_first', first), ('component_second', second)):
+                    if component.is_combined:
+                        errors[field] = (
+                            f'"{component.name}" is itself a combined subject — '
+                            'combine two ordinary subjects.'
+                        )
+            if self.category == 'RELIGION':
+                # Each student sits their own religion paper, so two religion
+                # papers can never be added up into one column.
+                errors['category'] = (
+                    'A combined subject cannot be a religion paper — '
+                    'each student sits their own paper.'
+                )
+        elif self.component_first_id or self.component_second_id:
+            errors['component_first'] = 'Only a combined subject carries the two subjects it adds up.'
+        if errors:
+            raise ValidationError(errors)
 
 
 class SubjectRequirement(models.Model):
@@ -1037,6 +1099,12 @@ class Exam(models.Model):
     session = models.CharField(max_length=20, help_text='e.g. 2025-2026')
     exam_date = models.DateField(null=True, blank=True)
     is_published = models.BooleanField(default=False)
+    use_combined_subjects = models.BooleanField(
+        default=False,
+        help_text='Combined subjects (two subjects added up under one name) replace their two '
+                  'component subjects for this exam. Set when the exam is created, so an '
+                  'existing exam keeps the columns it was published with.',
+    )
     special_result_enabled = models.BooleanField(
         default=False,
         help_text='Allow the separate English-language Special Exam result by total marks.',

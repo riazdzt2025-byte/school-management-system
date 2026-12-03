@@ -78,9 +78,15 @@
     </form>
     {% else %}
     <p class="text-muted mb-2">
-        Columns: <strong>Roll, ID, Name</strong>{% if parts %}{% for part in parts %}, <strong>{% if part.key == 'practical' %}PT{% elif part.key == 'weekly_test' %}WT{% else %}{{ part.label }}{% endif %}</strong> (out of {{ part.max_marks }}){% endfor %}{% else %}, <strong>Marks</strong> (out of {{ marks_config.full_marks }}){% endif %}.
+        Columns: <strong>Roll, ID, Name</strong>{% if combined_components %}{% for component in combined_components %}, <strong>{{ component.label }}</strong> (out of {{ component.max_marks }}){% endfor %} &mdash; added up automatically into {{ subject.name }} ({{ marks_config.full_marks }}){% elif parts %}{% for part in parts %}, <strong>{% if part.key == 'practical' %}PT{% elif part.key == 'weekly_test' %}WT{% else %}{{ part.label }}{% endif %}</strong> (out of {{ part.max_marks }}){% endfor %}{% else %}, <strong>Marks</strong> (out of {{ marks_config.full_marks }}){% endif %}.
         Sheet name like <em>{{ sheet_title }}</em>.
     </p>
+    {% if combined_components %}
+    <p class="text-muted small">
+        <strong>{{ subject.name }}</strong> is a combined subject: fill one column per subject and the two are added up.
+        A blank cell counts as 0 in the total (that paper was not sat); a row with every mark blank is skipped.
+    </p>
+    {% endif %}
     <p class="text-muted">The Excel file is built from the <strong>current</strong> Student List for this exam (class{% if exam.section %} / section {{ exam.section }}{% endif %}{% if exam.group or selected_group %} / group{% endif %}). When students join or leave, download a fresh file — do not reuse last term’s sheet.</p>
     <p class="text-muted">Leave a cell blank when the student did not sit that paper — blank is skipped, 0 is a real mark of zero. A mark above that part’s maximum rejects the whole file. Rows for students who have left are skipped.</p>
     <p class="fw-semibold mb-2">{{ total_students }} student(s) will be listed on the template right now:</p>

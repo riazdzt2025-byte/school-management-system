@@ -59,8 +59,8 @@
         <input type="hidden" name="group" value="{{ selected_group }}">
         <select name="subject" class="form-select" required>
             <option value="">-- Select Subject --</option>
-            {% for subject in subjects %}
-            <option value="{{ subject.pk }}">{{ subject.name }} ({{ subject.full_marks }})</option>
+            {% for choice in subject_choices %}
+            <option value="{{ choice.subject.pk }}">{{ choice.subject.name }} ({{ choice.full_marks }}){% if choice.components %} &mdash; {{ choice.components|join:" + " }}{% endif %}</option>
             {% empty %}
             <option value="" disabled>No subjects available</option>
             {% endfor %}

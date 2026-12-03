@@ -11,7 +11,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from .models import ExamMark, MARK_PARTS, Student, normalize_class_label
 from .result_utils import (
     get_exam_students, get_exam_subjects, get_student_subject_ids, get_subject_marks,
-    religion_paper_for, religion_subject_map,
+    get_subject_marks_map, religion_paper_for, religion_subject_map,
 )
 
 
@@ -61,6 +61,28 @@ def marks_import_headers(marks_config):
     return headers
 
 
+def combined_component_columns(exam, subject, group=None):
+    """The two subject columns of a combined subject's sheet, in entry order.
+
+    Each entry is ``{'subject', 'label', 'header', 'max_marks'}``: a combined
+    subject is filled in as one number per component subject, and the two are
+    added up on import. Empty for an ordinary subject.
+    """
+    if not getattr(subject, 'is_combined', False):
+        return []
+    components = subject.components
+    configs = get_subject_marks_map(exam, components, group=group)
+    return [
+        {
+            'subject': component,
+            'label': component.name,
+            'header': component.name,
+            'max_marks': configs[component.pk].full_marks,
+        }
+        for component in components
+    ]
+
+
 def build_subject_marks_workbook(exam, subject, group=None):
     from openpyxl import Workbook
     from openpyxl.styles import Font, Protection
@@ -91,6 +113,11 @@ def build_subject_marks_workbook(exam, subject, group=None):
         ]
     headers = marks_import_headers(marks_config)
     parts = marks_config.parts
+    component_columns = combined_component_columns(exam, subject, group=group)
+    if component_columns:
+        # One column per component subject, named after the subject, so the
+        # teacher fills the same two numbers they would have entered on screen.
+        headers = ['Roll', 'ID', 'Name'] + [column['header'] for column in component_columns]
 
     workbook = Workbook()
     sheet = workbook.active
@@ -118,7 +145,11 @@ def build_subject_marks_workbook(exam, subject, group=None):
         ' + '.join(f"{part['label']} {part['max_marks']}" for part in parts)
         if parts else f"single total out of {marks_config.full_marks}"
     )
-    for line in [
+    if component_columns:
+        part_line = ' + '.join(
+            f"{column['label']} {column['max_marks']}" for column in component_columns
+        ) + f" = {marks_config.full_marks} (added up automatically)"
+    header_lines = [
         f"{exam.name} — Class {exam.admission_class}"
         + (f" ({exam.section})" if exam.section else '')
         + (f" ({exam.get_group_display()} group)" if exam.group else ''),
@@ -127,20 +158,34 @@ def build_subject_marks_workbook(exam, subject, group=None):
         'This file is for ONE subject only. The Physics teacher fills Physics;',
         'the Bangla teacher fills Bangla. Do not add other subjects to this sheet.',
         '',
-        '1. Fill CQ / MCQ / PT (and WT if present). Do not change Roll, ID or Name.',
-        '2. Leave a cell blank when the student did not sit that paper — blank is',
-        '   skipped, while 0 is a real mark of zero.',
-        '3. A mark above that part\'s maximum is rejected and the whole file is not imported.',
+    ]
+    if component_columns:
+        step_lines = [
+            f'{subject.name} is a COMBINED subject: one column per subject below, and the two are added up.',
+            *[f"   - {column['label']}: out of {column['max_marks']}" for column in component_columns],
+            '1. Fill one column per subject shown above. Do not change Roll, ID or Name.',
+            '2. Leave a cell blank when the student did not sit that paper — it counts as 0 in',
+            '   the total, while 0 is a real mark of zero. A row with every mark blank is skipped.',
+            '3. A mark above that subject\'s maximum is rejected and the whole file is not imported.',
+        ]
+    else:
+        step_lines = [
+            '1. Fill CQ / MCQ / PT (and WT if present). Do not change Roll, ID or Name.',
+            '2. Leave a cell blank when the student did not sit that paper — blank is',
+            '   skipped, while 0 is a real mark of zero.',
+            '3. A mark above that part\'s maximum is rejected and the whole file is not imported.',
+        ]
+    tail_lines = [
         f'4. {len(students)} student(s) are listed from the CURRENT class roll at download time.',
         '   If students join or leave, download this file again — do not reuse an old sheet.',
         '   Extra rows for students who have left are skipped on import.',
-        '5. This is a religion paper, so only the students who sit it are listed — religion',
-        '   papers follow each student\'s religion. Marks for any other student are skipped.',
-    ] if is_religion_paper else [
-        f'4. {len(students)} student(s) are listed from the CURRENT class roll at download time.',
-        '   If students join or leave, download this file again — do not reuse an old sheet.',
-        '   Extra rows for students who have left are skipped on import.',
-    ]:
+    ]
+    if is_religion_paper:
+        tail_lines += [
+            '5. This is a religion paper, so only the students who sit it are listed — religion',
+            '   papers follow each student\'s religion. Marks for any other student are skipped.',
+        ]
+    for line in header_lines + step_lines + tail_lines:
         guide.append([line])
 
     workbook.active = 0
@@ -281,8 +326,27 @@ def parse_subject_marks_sheet(sheet, exam, subject, students, group=None):
             students_by_roll_name[(int(student.roll_no), _norm_name(student.name))].append(student)
 
     is_legacy = headers[:3] == ['student id', 'subject code', 'marks']
+    component_columns = combined_component_columns(exam, subject, group=group)
     if not is_legacy:
-        if parts:
+        if component_columns:
+            # A combined subject's sheet has one column per component subject,
+            # headed with that subject's name (its code is accepted too).
+            for index, column in enumerate(component_columns):
+                aliases = {_header_key(column['label']), _header_key(column['subject'].code)}
+                for position, raw in enumerate(header_row):
+                    if _header_key(raw) in aliases:
+                        columns.setdefault(f'component_{index}', position)
+                        break
+            missing = [
+                column['label'] for index, column in enumerate(component_columns)
+                if f'component_{index}' not in columns
+            ]
+            if missing:
+                raise ValueError(
+                    'The first row must contain ' + ' and '.join(missing)
+                    + ' columns (one per subject of this combined subject).'
+                )
+        elif parts:
             if not any(part['key'] in columns for part in parts):
                 expected = ', '.join(EXCEL_PART_COLUMN[part['key']] for part in parts)
                 raise ValueError(
@@ -336,7 +400,23 @@ def parse_subject_marks_sheet(sheet, exam, subject, students, group=None):
                 raise ValueError('duplicate student row')
             seen.add(student.pk)
 
-            if parts:
+            if component_columns:
+                values = []
+                for index, column in enumerate(component_columns):
+                    position = columns.get(f'component_{index}')
+                    raw = row[position] if position is not None and position < len(row) else None
+                    values.append(_parse_number(raw, column['label'], column['max_marks']))
+                if all(value is None for value in values):
+                    skipped += 1
+                    continue
+                defaults = {
+                    # A component left blank was not sat, so it adds 0 — the
+                    # same reading the marks page applies.
+                    'marks_obtained': sum((v for v in values if v is not None), Decimal('0')),
+                    **{ExamMark.obtained_field(part['key']): None for part in MARK_PARTS},
+                }
+                validated.append((student, defaults))
+            elif parts:
                 values = {}
                 for part in parts:
                     index = columns.get(part['key'])

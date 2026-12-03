@@ -97,6 +97,21 @@
     </div>
     {% endif %}
 
+    {% if combined_components %}
+    <div class="alert alert-light border small">
+        <strong>{{ subject.name }}</strong> is a combined subject: enter the two subjects separately and they are
+        added up automatically
+        ({% for component in combined_components %}{{ component.label }} {{ component.max_marks }}{% if not forloop.last %} + {% endif %}{% endfor %}
+        = {{ marks_config.full_marks }}). The result sheet prints <strong>one</strong> column under this name, and the
+        grade and pass mark ({{ marks_config.pass_marks }}) are decided on the total.
+        <div class="text-muted mt-1">
+            The split is not stored, so both boxes start empty even when a total is already saved &mdash; saving
+            replaces that total. Leave a box empty when the student did not sit that paper: it counts as 0 in the
+            total. Leave <em>both</em> empty and the student stays absent in {{ subject.name }}.
+        </div>
+    </div>
+    {% endif %}
+
     <div class="table-card">
         <div class="table-responsive">
             <table class="table table-striped mb-0">
@@ -105,7 +120,12 @@
                         <th>Roll</th>
                         <th>Student ID</th>
                         <th>Name</th>
-                        {% if parts %}
+                        {% if combined_components %}
+                            {% for component in combined_components %}
+                            <th>{{ component.label }} ({{ component.max_marks }})</th>
+                            {% endfor %}
+                            <th>Saved total</th>
+                        {% elif parts %}
                             {% for part in parts %}
                             <th>{{ part.label }} ({{ part.max_marks }})</th>
                             {% endfor %}
@@ -128,7 +148,18 @@
                             </span>
                             {% endif %}
                         </td>
-                        {% if parts %}
+                        {% if combined_components %}
+                            {% for value in row.component_values %}
+                            <td>
+                                {% if row.sits_subject %}
+                                <input type="number" name="{{ value.key }}_{{ row.student.pk }}"
+                                       value="" step="0.01" min="0" max="{{ value.max_marks }}"
+                                       class="form-control marks-input">
+                                {% else %}&nbsp;{% endif %}
+                            </td>
+                            {% endfor %}
+                            <td>{% if row.sits_subject %}{{ row.marks_obtained|default_if_none:"&mdash;" }}{% else %}&nbsp;{% endif %}</td>
+                        {% elif parts %}
                             {% for value in row.part_values %}
                             <td class="{% if value.missing %}part-missing{% endif %}">
                                 {% if row.sits_subject %}

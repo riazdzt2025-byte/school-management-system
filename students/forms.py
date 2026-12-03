@@ -8,7 +8,7 @@ from django.utils import timezone
 from .models import (
     Student, Subject, SubjectRequirement, TransferCertificate, Certificate,
     Institution, InstitutionAccess,
-    Exam, SeatPlan,
+    Exam, ExamMark, SeatPlan,
     Employee, MoneyReceipt, Voucher, SalarySheet, AttendanceRecord,
     AdmissionApplication, SectionCapacity, TeacherAssignment,
     MarkCorrectionRequest, MARK_PARTS,
@@ -16,7 +16,7 @@ from .models import (
     normalize_guardian_contact, validate_guardian_contact,
     current_academic_session, display_teacher_number, normalize_teacher_number,
 )
-from .result_utils import class_filter_variants
+from .result_utils import class_filter_variants, scope_has_combined_subjects
 
 # Largest value that fits the money columns (max_digits=10, decimal_places=2).
 _MONEY_MAX = Decimal('99999999.99')
@@ -564,11 +564,33 @@ class MarkCorrectionRequestForm(forms.ModelForm):
         return cleaned
 
 
+class SubjectComponentSelect(forms.Select):
+    """A subject <select> whose options carry each subject's Full Marks.
+
+    The Assign Subject page adds the two picked subjects' Full Marks up as soon
+    as both are chosen. The number travels on the <option> so the page never
+    has to ask the server for it.
+    """
+
+    def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
+        option = super().create_option(
+            name, value, label, selected, index, subindex=subindex, attrs=attrs,
+        )
+        subject = getattr(value, 'instance', None)
+        if subject is not None:
+            option['attrs']['data-full-marks'] = subject.full_marks
+        return option
+
+
 class SubjectRequirementForm(forms.ModelForm):
     """Assign a subject to an Institution/Class/Group. The Subjects master
     page was removed, so this form also supports creating a brand-new
     subject on the fly: pick "-- Add a new subject --" in the Subject
-    dropdown and fill in the extra fields that appear below it."""
+    dropdown and fill in the extra fields that appear below it.
+
+    A new subject may also be a *combined* subject: two existing subjects
+    whose marks are entered under one new name and added up.
+    """
 
     new_subject_code = forms.CharField(
         required=False, label='New Subject Code',
@@ -585,6 +607,19 @@ class SubjectRequirementForm(forms.ModelForm):
     new_subject_category = forms.ChoiceField(
         required=False, label='Category', choices=Subject.CATEGORY_CHOICES, initial='OTHER',
         widget=forms.Select(attrs={'class': 'form-select'}),
+    )
+    combine_subjects = forms.BooleanField(
+        required=False,
+        label='Combine two existing subjects under this new name',
+        widget=forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+    )
+    component_first = forms.ModelChoiceField(
+        queryset=Subject.objects.none(), required=False, label='First subject',
+        widget=SubjectComponentSelect(attrs={'class': 'form-select'}),
+    )
+    component_second = forms.ModelChoiceField(
+        queryset=Subject.objects.none(), required=False, label='Second subject',
+        widget=SubjectComponentSelect(attrs={'class': 'form-select'}),
     )
 
     class Meta:
@@ -630,6 +665,17 @@ class SubjectRequirementForm(forms.ModelForm):
                 self.fields.pop(name, None)
             self.fields['subject'].required = True
             self.fields['subject'].empty_label = "-- Choose a subject --"
+        # Combining two subjects creates a new subject, so it needs the same
+        # right — and only on a new assignment: an existing row is edited by
+        # picking a subject, never by rebuilding it.
+        self.can_combine = self.can_add_subject and not (self.instance and self.instance.pk)
+        if self.can_combine:
+            components = Subject.objects.filter(is_combined=False).order_by('display_order', 'name')
+            self.fields['component_first'].queryset = components
+            self.fields['component_second'].queryset = components
+        else:
+            for name in ('combine_subjects', 'component_first', 'component_second'):
+                self.fields.pop(name, None)
 
     def clean_institution(self):
         institution = self.cleaned_data.get('institution')
@@ -647,6 +693,10 @@ class SubjectRequirementForm(forms.ModelForm):
         subject = cleaned.get('subject')
         code = (cleaned.get('new_subject_code') or '').strip()
         name = (cleaned.get('new_subject_name') or '').strip()
+
+        if cleaned.get('combine_subjects'):
+            self._clean_combined(cleaned, subject, code, name)
+            return cleaned
 
         if not subject and not (code and name):
             if self.can_add_subject:
@@ -672,19 +722,72 @@ class SubjectRequirementForm(forms.ModelForm):
             )
         return cleaned
 
+    def _clean_combined(self, cleaned, subject, code, name):
+        """Validate the "combine two subjects into a new one" branch."""
+        if subject:
+            self.add_error(
+                'subject',
+                'Leave the Subject dropdown empty when combining two subjects into a new one.',
+            )
+        if not code:
+            self.add_error('new_subject_code', 'A combined subject needs its own code.')
+        elif Subject.objects.filter(code__iexact=code).exists():
+            self.add_error('new_subject_code', "A subject with this code already exists — pick it from the dropdown instead.")
+        if not name:
+            self.add_error('new_subject_name', 'A combined subject needs its own name.')
+        elif Subject.objects.filter(name__iexact=name).exists():
+            existing = Subject.objects.filter(name__iexact=name).first()
+            self.add_error(
+                'new_subject_name',
+                f'"{existing.name}" already exists as code {existing.code} — pick it from'
+                ' the dropdown instead of creating a second subject with the same name.',
+            )
+        first = cleaned.get('component_first')
+        second = cleaned.get('component_second')
+        if not first:
+            self.add_error('component_first', 'Pick the first subject to combine.')
+        if not second:
+            self.add_error('component_second', 'Pick the second subject to combine.')
+        if first and second and first.pk == second.pk:
+            self.add_error('component_second', 'Pick two different subjects to combine.')
+        if (cleaned.get('new_subject_category') or 'OTHER') == 'RELIGION':
+            # Each student sits their own religion paper, so two of them can
+            # never be added up into one column.
+            self.add_error(
+                'new_subject_category',
+                'A combined subject cannot be a religion paper — each student sits their own paper.',
+            )
+
     def save(self, commit=True):
         instance = super().save(commit=False)
         if not instance.subject_id and self.cleaned_data.get('new_subject_code'):
             actor = self.user
-            instance.subject = Subject.objects.create(
-                code=self.cleaned_data['new_subject_code'].strip(),
-                name=self.cleaned_data['new_subject_name'].strip(),
-                full_marks=self.cleaned_data.get('new_subject_full_marks') or 100,
-                category=self.cleaned_data.get('new_subject_category') or 'OTHER',
-                # Keep the audit trail: Subject.created_by already exists and
-                # was silently left empty for every inline-created subject.
-                created_by=actor if getattr(actor, 'is_authenticated', False) else None,
-            )
+            created_by = actor if getattr(actor, 'is_authenticated', False) else None
+            if self.cleaned_data.get('combine_subjects'):
+                first = self.cleaned_data['component_first']
+                second = self.cleaned_data['component_second']
+                instance.subject = Subject.objects.create(
+                    code=self.cleaned_data['new_subject_code'].strip(),
+                    name=self.cleaned_data['new_subject_name'].strip(),
+                    # The typed Full Marks box is not asked for: a combined
+                    # subject is always out of the sum of its two subjects.
+                    full_marks=(first.full_marks or 0) + (second.full_marks or 0),
+                    category=self.cleaned_data.get('new_subject_category') or 'OTHER',
+                    is_combined=True,
+                    component_first=first,
+                    component_second=second,
+                    created_by=created_by,
+                )
+            else:
+                instance.subject = Subject.objects.create(
+                    code=self.cleaned_data['new_subject_code'].strip(),
+                    name=self.cleaned_data['new_subject_name'].strip(),
+                    full_marks=self.cleaned_data.get('new_subject_full_marks') or 100,
+                    category=self.cleaned_data.get('new_subject_category') or 'OTHER',
+                    # Keep the audit trail: Subject.created_by already exists and
+                    # was silently left empty for every inline-created subject.
+                    created_by=created_by,
+                )
         if commit:
             instance.save()
         return instance
@@ -801,6 +904,15 @@ class ExamForm(forms.ModelForm):
         widget=forms.CheckboxInput(attrs={'class': 'form-check-input'}),
     )
 
+    use_combined_subjects = forms.BooleanField(
+        required=False,
+        label='Use combined subjects',
+        help_text='যেসব বিষয় দুইটি সাবজেক্ট যোগ হয়ে নতুন নামে ইনপুট হয়, সেগুলো এই পরীক্ষায় আলাদা '
+                  'দুইটি কলামের বদলে একটি কলামে আসবে। নতুন পরীক্ষায় নিজে থেকেই টিক হয়; পুরোনো পরীক্ষা '
+                  'আগের মতোই থাকে।',
+        widget=forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+    )
+
     exam_date = forms.DateField(
         required=False,
         widget=forms.DateInput(attrs={'type': 'date', 'class': 'form-control'}),
@@ -853,16 +965,16 @@ class ExamForm(forms.ModelForm):
 
     field_order = [
         'institution', 'admission_class', 'section', 'group', 'exam_type', 'session',
-        'exam_date', 'is_published', 'is_special', 'special_result_enabled',
-        'custom_name', 'special_students', 'special_subjects',
+        'exam_date', 'use_combined_subjects', 'is_published', 'is_special',
+        'special_result_enabled', 'custom_name', 'special_students', 'special_subjects',
     ]
 
     class Meta:
         model = Exam
         fields = [
             'institution', 'admission_class', 'section', 'group', 'exam_type', 'session',
-            'exam_date', 'is_published', 'is_special', 'special_result_enabled',
-            'special_students', 'special_subjects',
+            'exam_date', 'use_combined_subjects', 'is_published', 'is_special',
+            'special_result_enabled', 'special_students', 'special_subjects',
         ]
         widgets = {
             'institution': forms.Select(attrs={'class': 'form-select'}),
@@ -882,6 +994,7 @@ class ExamForm(forms.ModelForm):
         self._set_class_choices()
         self._set_special_querysets()
         self._prefill_custom_name()
+        self._prefill_combined_subjects()
 
     def _set_special_querysets(self):
         """Offer only candidates this user may see, in register order.
@@ -944,6 +1057,80 @@ class ExamForm(forms.ModelForm):
         if exam.name != auto_exam_name(exam.exam_type, exam.session):
             self.fields['custom_name'].initial = exam.name
 
+    def _prefill_combined_subjects(self):
+        """Default a *new* exam to the combined reading when its class has one.
+
+        A saved exam keeps whatever it was saved with — that is what keeps an
+        existing result's columns from changing under the school's feet — and
+        the office may still change it while the exam is unpublished.
+        """
+        field = self.fields.get('use_combined_subjects')
+        if field is None:
+            return
+        if self.instance and self.instance.pk:
+            field.initial = self.instance.use_combined_subjects
+            return
+        institution = self._get_selected_institution()
+        if institution is None:
+            return
+        admission_class = ''
+        group = ''
+        if self.data:
+            admission_class = (self.data.get('admission_class') or '').strip()
+            group = (self.data.get('group') or '').strip()
+        if not admission_class:
+            admission_class = str(self.initial.get('admission_class') or '').strip()
+        if not group:
+            group = str(self.initial.get('group') or '').strip()
+        if not admission_class:
+            return
+        field.initial = scope_has_combined_subjects(
+            institution.pk, admission_class, group,
+        )
+
+    def _clean_combined_subjects(self, cleaned_data, is_special, subjects):
+        """Keep the combined-subject switch from quietly rewriting a result.
+
+        Turning it on hides the two subjects a combined subject adds up, so it
+        is refused for a published exam and for one that already holds marks.
+        """
+        wanted = bool(cleaned_data.get('use_combined_subjects'))
+        if is_special:
+            # A special exam's papers are ticked by hand, so the class rule
+            # does not apply to it.
+            cleaned_data['use_combined_subjects'] = False
+            if subjects:
+                covered = {
+                    component.pk
+                    for subject in subjects if subject.is_combined
+                    for component in subject.components
+                }
+                overlap = [subject for subject in subjects if subject.pk in covered]
+                if overlap:
+                    self.add_error(
+                        'special_subjects',
+                        'A combined subject and the subjects it adds up cannot both be papers '
+                        'of one exam: ' + ', '.join(subject.name for subject in overlap) + '.',
+                    )
+            return
+        if not self.instance or not self.instance.pk:
+            return
+        if wanted == self.instance.use_combined_subjects:
+            return
+        if self.instance.is_published:
+            self.add_error(
+                'use_combined_subjects',
+                'Unpublish this exam before changing whether it uses combined subjects — '
+                'its published result would change.',
+            )
+        elif wanted and ExamMark.objects.filter(exam=self.instance).exists():
+            self.add_error(
+                'use_combined_subjects',
+                'This exam already holds marks, so switching it to combined subjects would '
+                'hide the marks of the subjects that are now combined. Remove those marks '
+                'first, or create a new exam.',
+            )
+
     def clean_custom_name(self):
         """Trim the typed title (a blank box means "generate it")."""
         return (self.cleaned_data.get('custom_name') or '').strip()
@@ -965,6 +1152,8 @@ class ExamForm(forms.ModelForm):
         students = cleaned_data.get('special_students')
         subjects = cleaned_data.get('special_subjects')
         institution = cleaned_data.get('institution')
+
+        self._clean_combined_subjects(cleaned_data, is_special, subjects)
 
         if not is_special:
             # An ordinary exam is a register — its cohort is class/section/group,

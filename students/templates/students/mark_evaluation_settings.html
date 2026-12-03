@@ -16,6 +16,11 @@
         unchecked subjects will not be offered for marks entry/import and will not be counted in result sheets
         for this exam type. The pass mark is calculated from Pass % (40% by default), and
         <strong>Each part must pass</strong> makes a single failed part fail the whole subject.
+        <div class="mt-2">
+            A <strong>Combined</strong> subject (দুইটি বিষয় যোগ হয়ে নতুন নাম) has no parts of its own: its Full Marks is
+            the sum of the two subjects it adds up, so set those two rows' Full Marks here and only Pass % and the
+            <strong>Count</strong> tick belong to the combined row.
+        </div>
     </div>
 
     <form method="get" class="row g-3 mb-4">
@@ -107,14 +112,34 @@
                 </thead>
                 <tbody>
                     {% for row in subjects_with_settings %}
-                    <tr>
-                        <td>{{ row.subject.name }} <span class="text-muted small">({{ row.subject.code }})</span>{% if row.groups_note %} <span class="badge bg-light text-dark border" title="assigned group">{{ row.groups_note }}</span>{% endif %}</td>
+                    <tr{% if row.is_combined %} class="table-light"{% endif %}>
+                        <td>{{ row.subject.name }} <span class="text-muted small">({{ row.subject.code }})</span>{% if row.groups_note %} <span class="badge bg-light text-dark border" title="assigned group">{{ row.groups_note }}</span>{% endif %}{% if row.is_combined %} <span class="badge bg-secondary" title="Two subjects entered under this name and added up">Combined: {{ row.components|join:" + " }}</span>{% endif %}</td>
                         <td class="text-center">
                             <input type="checkbox" class="form-check-input subject-active-toggle"
                                    name="is_active_{{ row.subject.id }}" value="1"
                                    title="Tick থাকলে এই subject result-এ count হবে"
                                    {% if row.is_active %}checked{% endif %}>
                         </td>
+                        {% if row.is_combined %}
+                        <td class="text-muted small">
+                            {{ row.full_marks }}
+                            <div class="form-text">sum of the two subjects</div>
+                        </td>
+                        <td class="text-muted text-center">&mdash;</td>
+                        <td class="text-muted text-center">&mdash;</td>
+                        <td class="text-muted text-center">&mdash;</td>
+                        {% if show_weekly_test %}<td class="text-muted text-center">&mdash;</td>{% endif %}
+                        <td>
+                            <input type="number" min="1" max="100" class="form-control" style="width: 80px;"
+                                   name="pass_percentage_{{ row.subject.id }}" value="{{ row.pass_percentage }}">
+                        </td>
+                        <td class="text-muted small">{{ row.pass_marks }}</td>
+                        <td class="text-muted text-center">&mdash;</td>
+                        <td class="text-center">
+                            <input type="checkbox" class="form-check-input" disabled
+                                   title="A combined subject has no parts &mdash; it is graded on the total">
+                        </td>
+                        {% else %}
                         <td>
                             <input type="number" min="1" class="form-control" style="width: 100px;"
                                    name="full_marks_{{ row.subject.id }}" value="{{ row.full_marks }}">
@@ -152,6 +177,7 @@
                                    name="require_all_parts_pass_{{ row.subject.id }}" value="1"
                                    {% if row.require_all_parts_pass %}checked{% endif %}>
                         </td>
+                        {% endif %}
                     </tr>
                     {% endfor %}
                 </tbody>

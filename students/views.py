@@ -56,12 +56,16 @@ from urllib.parse import urlencode
 from uuid import uuid4
 from .result_utils import (
     SUBJECTS_ALL_DISABLED,
+    SUBJECTS_COMBINED_NOT_APPLIED,
     SUBJECTS_NOT_ASSIGNED,
     SUBJECTS_NO_STUDENT,
     absent_subject_fails_result,
     build_exam_results,
     build_sheet_columns,
     class_filter_variants,
+    combined_subjects_covering,
+    exam_uses_combined_subjects,
+    scope_has_combined_subjects,
     get_exam_group_choices,
     get_exam_students,
     get_exam_subjects,
@@ -174,6 +178,12 @@ def subject_help_context(request, exam, group=''):
             'Check the students of this class',
             'Office',
         ),
+        SUBJECTS_COMBINED_NOT_APPLIED: (
+            'students.change_exam',
+            reverse('edit_exam', args=[exam.pk]) if getattr(exam, 'pk', None) else '',
+            'Open this exam to apply combined subjects',
+            'Exam',
+        ),
     }
     permission, url, label, department = fixes.get(
         reason, ('', '', '', 'Office'),
@@ -188,6 +198,7 @@ def subject_help_context(request, exam, group=''):
     }
 from .marks_import import (
     build_subject_marks_workbook,
+    combined_component_columns,
     marks_import_sheet_title,
     parse_subject_marks_workbook,
 )
@@ -4845,8 +4856,26 @@ def start_entering_marks(request):
             exam_type=exam_type,
             session=session,
             section='',
-            defaults={'name': exam_name},
+            defaults={
+                'name': exam_name,
+                # A brand-new exam follows the class's combined subjects; an
+                # exam that already exists keeps the columns it was created with.
+                'use_combined_subjects': scope_has_combined_subjects(
+                    institution.pk, admission_class, group,
+                ),
+            },
         )
+
+        if subject.is_combined and not exam.use_combined_subjects:
+            messages.error(
+                request,
+                f'"{subject.name}" is a combined subject, but {exam.name} was created '
+                'before combined subjects were set up for this class, so it still uses '
+                'the old separate columns. Create a new exam (Exam → Add Exam), or tick '
+                '"Use combined subjects" in Edit Exam — an exam that already holds marks '
+                'or is published cannot be switched.',
+            )
+            return redirect('select_marks_subject', pk=exam.pk)
 
         return redirect('enter_marks', pk=exam.pk, subject_pk=subject.pk)
 
@@ -4919,6 +4948,16 @@ def mark_evaluation_settings(request):
             group=group,
             section='',
         )
+        # Same scope, but carrying the exam type: only the marks
+        # configuration needs it, and ``exam_like`` must stay without one so
+        # the list below keeps every assigned row even when it is switched off.
+        config_exam_like = SimpleNamespace(
+            institution_id=int(institution_id),
+            admission_class=admission_class,
+            group=group,
+            section='',
+            exam_type=exam_type,
+        )
         # Mark Evaluation configures the scheme for the whole
         # Institution + Class + Exam Type, so it must list every assigned
         # subject — even before any student is admitted or optional choices
@@ -4928,7 +4967,11 @@ def mark_evaluation_settings(request):
         # invisible here until someone enrolled or chose them. With a group
         # selected the list narrows to that group's subjects plus the
         # group-neutral ones — the same offer marks entry makes.
-        subjects, _is_filtered = get_exam_subjects(exam_like)
+        #
+        # ``combined='all'``: a combined subject is configured here next to
+        # the two subjects it adds up, because their Full Marks are what its
+        # own Full Marks is made of.
+        subjects, _is_filtered = get_exam_subjects(exam_like, combined='all')
         groups_note = {}
         for row in requirement_scope.values('subject_id', 'group'):
             note = groups_note.setdefault(row['subject_id'], set())
@@ -4964,7 +5007,13 @@ def mark_evaluation_settings(request):
             def raw_value(field, subject_id):
                 return (request.POST.get(f'{field}_{subject_id}', '') or '').strip()
 
+            combined_subjects = [subject for subject in subjects if subject.is_combined]
             for subject in subjects:
+                if subject.is_combined:
+                    # Saved in a second pass below: its Full Marks is the sum
+                    # of its two component rows, which this same request may
+                    # be changing.
+                    continue
                 full_marks = raw_value('full_marks', subject.id)
                 if not full_marks:
                     continue
@@ -5057,6 +5106,52 @@ def mark_evaluation_settings(request):
                     pass
                 saved += 1
 
+            for subject in combined_subjects:
+                # A combined subject carries no parts of its own: it is marked
+                # as one number per component subject, out of the sum of the
+                # two Full Marks that were just saved.
+                try:
+                    pass_percentage = int(raw_value('pass_percentage', subject.id) or 40)
+                except ValueError:
+                    messages.error(request, f'{subject.name}: Pass % must be a whole number. Skipped.')
+                    continue
+                if not (0 <= pass_percentage <= 100):
+                    messages.error(request, f'{subject.name}: Pass % must be between 0 and 100. Skipped.')
+                    continue
+                save_group = group if class_supports_group(admission_class) else ''
+                full_value = get_subject_marks_map(
+                    config_exam_like, [subject], group=group,
+                )[subject.pk].full_marks
+                parts = {
+                    'cq_marks': None, 'mcq_marks': None,
+                    'practical_marks': None, 'weekly_test_marks': None,
+                }
+                try:
+                    setting, created = SubjectMarkSetting.objects.update_or_create(
+                        institution_id=institution_id,
+                        admission_class=admission_class,
+                        subject=subject,
+                        exam_type=exam_type,
+                        group=save_group,
+                        defaults={
+                            'is_active': f'is_active_{subject.id}' in request.POST,
+                            'full_marks': full_value,
+                            'pass_percentage': pass_percentage,
+                            'require_all_parts_pass': False,
+                            **parts,
+                        },
+                    )
+                except Exception as exc:
+                    messages.error(request, f'{subject.name}: Could not save — {exc}. Skipped.')
+                    continue
+                try:
+                    record_audit(request.user, 'mark_setting_saved' if created else 'mark_setting_updated', setting,
+                                 snapshot={'group': save_group, 'full_marks': full_value, 'pass_percentage': pass_percentage, 'parts': parts},
+                                 details={'subject': subject.code, 'exam_type': exam_type, 'admission_class': admission_class})
+                except Exception:
+                    pass
+                saved += 1
+
             messages.success(request, f'Mark evaluation settings updated ({saved} subject(s)).')
             if mismatched:
                 messages.warning(
@@ -5070,8 +5165,36 @@ def mark_evaluation_settings(request):
                 f"&group={group}"
             )
 
+        combined_configs = get_subject_marks_map(
+            config_exam_like,
+            [subject for subject in subjects if subject.is_combined],
+            group=group,
+        )
         for subject in subjects:
             setting = existing.get(subject.id)
+            if subject.is_combined:
+                # Full Marks is not typed here: it is the sum of the two
+                # component subjects' Full Marks, so those rows are where it
+                # is set. Pass % and the Count tick belong to the combined row.
+                combined_config = combined_configs[subject.pk]
+                subjects_with_settings.append({
+                    'subject': subject,
+                    'groups_note': ', '.join(sorted(groups_note.get(subject.id, ()))),
+                    'is_active': setting.is_active if setting else True,
+                    'is_combined': True,
+                    'components': [component.name for component in subject.components],
+                    'full_marks': combined_config.full_marks,
+                    'cq_marks': None,
+                    'mcq_marks': None,
+                    'practical_marks': None,
+                    'weekly_test_marks': None,
+                    'pass_percentage': combined_config.pass_percentage,
+                    'pass_marks': combined_config.pass_marks,
+                    'require_all_parts_pass': False,
+                    'parts_total': None,
+                    'parts_match': True,
+                })
+                continue
             config = setting if setting else subject
             # The Weekly Test column only renders for MID exam types
             # (show_weekly_test); any weekly value stored on a legacy non-MID
@@ -5081,6 +5204,8 @@ def mark_evaluation_settings(request):
                 'subject': subject,
                 'groups_note': ', '.join(sorted(groups_note.get(subject.id, ()))), 
                 'is_active': setting.is_active if setting else True,
+                'is_combined': False,
+                'components': [],
                 'full_marks': config.full_marks,
                 'cq_marks': config.cq_marks,
                 'mcq_marks': config.mcq_marks,
@@ -5120,7 +5245,7 @@ def mark_evaluation_settings(request):
             if exam.exam_type == exam_type
         ]
         if not subjects_with_settings:
-            empty_reason, empty_message = subject_availability_diagnosis(probe)
+            empty_reason, empty_message = subject_availability_diagnosis(probe, combined='all')
 
     return render(request, 'students/mark_evaluation_settings.html', {
         'institutions': institutions,
@@ -5166,7 +5291,9 @@ def subject_requirement_list(request):
     Subject Assignments" links in the exam workflow keep working). Rows are
     scoped to the user's institutions below, and the Edit/Delete/Assign
     buttons in the template additionally require the write permissions."""
-    requirements = SubjectRequirement.objects.select_related('institution', 'subject').all()
+    requirements = SubjectRequirement.objects.select_related(
+        'institution', 'subject', 'subject__component_first', 'subject__component_second',
+    ).all()
 
     requested_institution_id = request.GET.get('institution', '')
     institution = _resolve_requested_institution(request, requested_institution_id)
@@ -5432,12 +5559,22 @@ def subject_requirements_json(request):
             exam_type=request.GET.get('exam_type', '') or '',
         )
         students = list(get_exam_students(exam_like, group=group or None))
+        # The Enter Marks start page creates the exam when it does not exist
+        # yet, and a new exam follows the class's combined subjects — so this
+        # list offers the combined subject rather than the two it adds up.
+        uses_combined = scope_has_combined_subjects(
+            institution.pk, admission_class, group or '',
+        )
         subjects, _is_filtered = get_exam_subjects_for_students(
             exam_like, students, group=group or None,
+            combined=True if uses_combined else False,
         )
         return JsonResponse({
             'subjects': [
-                {'id': subject.pk, 'code': subject.code, 'name': subject.name}
+                {
+                    'id': subject.pk, 'code': subject.code, 'name': subject.name,
+                    'components': [component.name for component in subject.components],
+                }
                 for subject in subjects
             ],
         })
@@ -5854,6 +5991,29 @@ def _institutions_data_json(request=None):
     })
 
 
+def _combined_scopes_json(request):
+    """``[{"key": "<institution>|<class>", "groups": [...]}]`` for the classes
+    that have a combined subject assigned.
+
+    add_exam.html uses it to pre-tick "Use combined subjects" as soon as the
+    institution and class are picked, so a new exam follows the class's
+    combined subjects without anyone having to remember the tick.
+    """
+    from .models import normalize_class_label
+
+    institutions = _visible_institutions(request)
+    rows = SubjectRequirement.objects.filter(
+        institution__in=institutions, subject__is_combined=True,
+    ).values_list('institution_id', 'admission_class', 'group')
+    scopes = {}
+    for institution_id, admission_class, group in rows:
+        key = f'{institution_id}|{normalize_class_label(admission_class)}'
+        scopes.setdefault(key, set()).add(group or '')
+    return json.dumps([
+        {'key': key, 'groups': sorted(groups)} for key, groups in sorted(scopes.items())
+    ])
+
+
 def _special_exam_selection(request, exam):
     """Pk lists behind the special-exam pickers.
 
@@ -5896,6 +6056,7 @@ def add_exam(request):
     return render(request, 'students/add_exam.html', {
         'form': form,
         'institutions_data_json': _institutions_data_json(request),
+        'combined_scopes_json': _combined_scopes_json(request),
         'selected_special_student_ids': student_ids,
         'selected_special_subject_ids': subject_ids,
     })
@@ -5979,6 +6140,7 @@ def copy_exam(request, pk):
         'copy_source': source,
         'skipped_candidates': skipped_candidates,
         'institutions_data_json': _institutions_data_json(request),
+        'combined_scopes_json': _combined_scopes_json(request),
         'selected_special_student_ids': student_ids,
         'selected_special_subject_ids': subject_ids,
     })
@@ -5998,6 +6160,7 @@ def edit_exam(request, pk):
         'form': form,
         'exam': exam,
         'institutions_data_json': _institutions_data_json(request),
+        'combined_scopes_json': _combined_scopes_json(request),
         'selected_special_student_ids': student_ids,
         'selected_special_subject_ids': subject_ids,
     })
@@ -6083,6 +6246,18 @@ def select_marks_subject(request, pk):
         subjects = [subject for subject in subjects if subject.pk in own_ids]
     allowed_ids = {s.pk for s in subjects}
     no_subjects = not subjects
+    # Full Marks is the one the exam actually uses (a Mid Term marked out of 50
+    # must not advertise the subject's global 100), and a combined subject is
+    # shown with the two subjects it adds up.
+    subject_choices = []
+    if subjects:
+        marks_configs = get_subject_marks_map(exam, subjects, group=selected_group or None)
+        for item in subjects:
+            subject_choices.append({
+                'subject': item,
+                'full_marks': marks_configs[item.pk].full_marks,
+                'components': [component.name for component in item.components],
+            })
 
     if request.method == 'POST' and not no_subjects:
         subject_id = request.POST.get('subject')
@@ -6102,6 +6277,7 @@ def select_marks_subject(request, pk):
         'exam': exam,
         'students': students,
         'subjects': subjects,
+        'subject_choices': subject_choices,
         'is_filtered': is_filtered,
         'no_subjects': no_subjects,
         'no_subjects_message': no_subjects_assigned_message(exam),
@@ -6273,6 +6449,10 @@ def import_exam_marks(request, pk):
         'subject_help': subject_help_context(request, exam, selected_group),
         'marks_config': marks_config,
         'parts': marks_config.parts if marks_config else [],
+        'combined_components': (
+            combined_component_columns(exam, subject, group=selected_group or None)
+            if subject else []
+        ),
         'students': students,
         'total_students': len(students),
         'template_url': template_url,
@@ -6447,7 +6627,26 @@ def enter_marks(request, pk, subject_pk):
         messages.error(request, reason_message or no_subjects_assigned_message(exam))
         return redirect('select_marks_subject', pk=exam.pk)
     if not any(item.pk == subject.pk for item in allowed_subjects):
-        if subject.pk in religion_by_pk:
+        covering = (
+            combined_subjects_covering(exam, subject, group=selected_group or None)
+            if exam_uses_combined_subjects(exam) else []
+        )
+        if covering:
+            names = ', '.join(f'"{item.name}"' for item in covering)
+            messages.error(
+                request,
+                f'"{subject.name}" is entered under the combined subject {names} for this '
+                'exam — open that to enter its marks.'
+            )
+        elif subject.is_combined and not exam_uses_combined_subjects(exam):
+            messages.error(
+                request,
+                f'"{subject.name}" is a combined subject, but {exam.name} keeps the old '
+                'separate columns, so its marks are not entered here. Tick "Use combined '
+                'subjects" in Edit Exam (only while the exam is unpublished and holds no '
+                'marks), or create a new exam.'
+            )
+        elif subject.pk in religion_by_pk:
             messages.error(
                 request,
                 f'No student in Class {exam.admission_class} sits "{subject.name}" — '
@@ -6464,6 +6663,23 @@ def enter_marks(request, pk, subject_pk):
 
     marks_config = get_subject_marks(exam, subject, group=selected_group or None)
     parts = marks_config.parts
+    # A combined subject is entered as two numbers — one per component subject,
+    # each out of that subject's own Full Marks — and the two are added up.
+    # Only the total is stored, so the split never has to be kept in step.
+    combined_components = []
+    if subject.is_combined:
+        component_configs = get_subject_marks_map(
+            exam, subject.components, group=selected_group or None,
+        )
+        combined_components = [
+            {
+                'subject': component,
+                'key': f'component_{index}',
+                'label': component.name,
+                'max_marks': component_configs[component.pk].full_marks,
+            }
+            for index, component in enumerate(subject.components)
+        ]
     # Disable the input only for students who did not select this subject at
     # admission. Religion papers still follow the student's own religion; all
     # other subjects use the admission subject-choice map directly.
@@ -6508,6 +6724,45 @@ def enter_marks(request, pk, subject_pk):
             if not sits_subject.get(student.pk):
                 # Not this student's religion paper: nothing to save, and any
                 # mark left over from before is ignored by the result anyway.
+                continue
+            if combined_components:
+                values, problem = [], None
+                for component in combined_components:
+                    raw = (request.POST.get(f'{component["key"]}_{student.pk}') or '').strip()
+                    if raw == '':
+                        values.append(None)
+                        continue
+                    try:
+                        number = Decimal(raw)
+                    except InvalidOperation:
+                        problem = f'{component["label"]} mark for {student.name} is not a number'
+                        break
+                    if number < 0 or number > component['max_marks']:
+                        problem = (
+                            f'{component["label"]} mark for {student.name} must be between '
+                            f'0 and {component["max_marks"]}'
+                        )
+                        break
+                    values.append(number)
+                if problem:
+                    skipped.append(problem)
+                    continue
+                if all(value is None for value in values):
+                    # Neither paper entered: the student did not sit the
+                    # combined subject, so no row is written at all.
+                    continue
+                ExamMark.objects.update_or_create(
+                    exam=exam, student=student, subject=subject,
+                    defaults={
+                        # A component left blank was not sat, so it adds 0 to
+                        # the total — exactly what a blank part does elsewhere.
+                        'marks_obtained': sum(
+                            (value for value in values if value is not None), Decimal('0'),
+                        ),
+                        **{ExamMark.obtained_field(part['key']): None for part in MARK_PARTS},
+                    },
+                )
+                saved_count += 1
                 continue
             if parts:
                 values, problem = {}, None
@@ -6595,6 +6850,14 @@ def enter_marks(request, pk, subject_pk):
             'student': student,
             'marks_obtained': mark.marks_obtained if mark else '',
             'part_values': part_values,
+            'component_values': [
+                {
+                    'key': component['key'],
+                    'label': component['label'],
+                    'max_marks': component['max_marks'],
+                }
+                for component in combined_components
+            ],
             'sits_subject': sits_subject.get(student.pk, True),
         })
 
@@ -6603,6 +6866,7 @@ def enter_marks(request, pk, subject_pk):
         'subject': subject,
         'marks_config': marks_config,
         'parts': parts,
+        'combined_components': combined_components,
         'students_with_marks': rows,
         'group_choices': group_choices,
         'selected_group': selected_group,

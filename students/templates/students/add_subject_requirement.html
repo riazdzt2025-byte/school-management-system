@@ -94,6 +94,37 @@
                 The code must be unique across the whole system, and so must the name — a second subject called
                 &ldquo;Bangla&rdquo; would show up as two indistinguishable columns later.
             </div>
+
+            {% if form.combine_subjects %}
+            <hr>
+            <div class="form-check">
+                {{ form.combine_subjects }}
+                <label class="form-check-label fw-semibold" for="{{ form.combine_subjects.id_for_label }}">
+                    {{ form.combine_subjects.label }}
+                </label>
+                {{ form.combine_subjects.errors }}
+            </div>
+            <div id="combine-box" class="mt-2" style="display:none;">
+                <div class="row g-2">
+                    <div class="col-6">
+                        <label class="form-label">First subject</label>
+                        {{ form.component_first }}
+                        {{ form.component_first.errors }}
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label">Second subject</label>
+                        {{ form.component_second }}
+                        {{ form.component_second.errors }}
+                    </div>
+                </div>
+                <div class="form-text mt-2">
+                    দুইটি বিষয়ের নম্বর আলাদা দুই ঘরে ইনপুট হবে এবং সিস্টেম যোগ করে এই নতুন নামে একটি কলামে দেখাবে।
+                    Full Marks নিজে থেকেই দুই বিষয়ের যোগফল হবে। রেজাল্ট শিটে এটি <strong>একটি</strong> বিষয় — মোট
+                    নম্বরের ভিত্তিতে একটি গ্রেড ও GPA পয়েন্ট। নতুন পরীক্ষায় নিয়মটি প্রযোজ্য; পুরোনো পরীক্ষার ফলাফল
+                    আগের মতোই থাকে।
+                </div>
+            </div>
+            {% endif %}
         </div>
         {% else %}
         <div class="alert alert-secondary small">
@@ -146,6 +177,38 @@
 
         subjectSelect.addEventListener('change', syncVisibility);
         syncVisibility();
+
+        // Combining two subjects into a new one: show the two picks and add
+        // their Full Marks up, because that sum is the new subject's Full Marks.
+        const combineToggle = document.getElementById('{{ form.combine_subjects.id_for_label }}');
+        const combineBox = document.getElementById('combine-box');
+        const firstSelect = document.getElementById('{{ form.component_first.id_for_label }}');
+        const secondSelect = document.getElementById('{{ form.component_second.id_for_label }}');
+        const fullMarksInput = document.getElementById('{{ form.new_subject_full_marks.id_for_label }}');
+
+        function selectedFullMarks(select) {
+            if (!select) { return 0; }
+            const option = select.options[select.selectedIndex];
+            return option ? parseFloat(option.dataset.fullMarks || '0') : 0;
+        }
+
+        function syncCombine() {
+            if (!combineToggle || !combineBox) { return; }
+            combineBox.style.display = combineToggle.checked ? 'block' : 'none';
+            if (!fullMarksInput) { return; }
+            if (combineToggle.checked) {
+                const total = selectedFullMarks(firstSelect) + selectedFullMarks(secondSelect);
+                if (total > 0) { fullMarksInput.value = total; }
+                fullMarksInput.readOnly = true;
+            } else {
+                fullMarksInput.readOnly = false;
+            }
+        }
+
+        if (combineToggle) { combineToggle.addEventListener('change', syncCombine); }
+        if (firstSelect) { firstSelect.addEventListener('change', syncCombine); }
+        if (secondSelect) { secondSelect.addEventListener('change', syncCombine); }
+        syncCombine();
     })();
 </script>
 {% endblock %}

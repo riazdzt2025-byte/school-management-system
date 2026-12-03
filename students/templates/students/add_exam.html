@@ -334,6 +334,48 @@
         if (!show && groupSelect) {
             groupSelect.value = '';
         }
+        refreshCombinedDefault();
+    }
+
+    // ---- Combined subjects ----
+    // A *new* exam follows the combined subjects assigned to its class, so the
+    // tick is pre-set as soon as institution / class / group are picked. An
+    // exam that is being edited keeps what it was saved with, and a tick the
+    // user changes by hand is never overridden.
+    var combinedScopes = JSON.parse('{{ combined_scopes_json|default:"[]"|escapejs }}');
+    var combinedToggle = document.getElementById('{{ form.use_combined_subjects.id_for_label }}');
+    var combinedAuto = {% if not exam and not form.is_bound %}true{% else %}false{% endif %};
+    var combinedTouched = false;
+
+    function normalizedClass(value) {
+        var text = String(value || '').trim().toLowerCase();
+        return /^\d+$/.test(text) ? String(parseInt(text, 10)) : text;
+    }
+
+    function scopeHasCombined() {
+        if (!institutionSelect || !classSelect) return false;
+        var key = institutionSelect.value + '|' + normalizedClass(classSelect.value);
+        for (var i = 0; i < combinedScopes.length; i++) {
+            if (combinedScopes[i].key !== key) continue;
+            var groups = combinedScopes[i].groups || [];
+            var group = groupSelect ? groupSelect.value : '';
+            // No group on the exam = the whole class, so any combined subject
+            // of the class applies.
+            return group === '' ? true : (groups.indexOf('') !== -1 || groups.indexOf(group) !== -1);
+        }
+        return false;
+    }
+
+    function refreshCombinedDefault() {
+        if (!combinedToggle || !combinedAuto || combinedTouched) return;
+        combinedToggle.checked = scopeHasCombined();
+    }
+
+    if (combinedToggle) {
+        combinedToggle.addEventListener('change', function () { combinedTouched = true; });
+    }
+    if (groupSelect) {
+        groupSelect.addEventListener('change', refreshCombinedDefault);
     }
 
     if (institutionSelect && classSelect) {
@@ -364,6 +406,7 @@
         classSelect.addEventListener('change', toggleGroupField);
         toggleGroupField();
     }
+    refreshCombinedDefault();
 
     // ---- Special exam: hand-picked candidates + papers ----
     var specialToggle = document.getElementById('{{ form.is_special.id_for_label }}');

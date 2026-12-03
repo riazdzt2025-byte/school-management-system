@@ -185,6 +185,46 @@ student's subject choices before publishing. There is no separate GPA/result
 Excel-export route at present; browser print / Save as PDF uses these same
 rendered result pages.
 
+## Combined subjects (two subjects added up under one name)
+
+A **combined subject** is entered as two numbers — one per component subject —
+which the system adds up, and it is graded as **one** subject on that total:
+one column on the result sheet, one grade, one GPA point. *Physics + Chemistry →
+Science* is the usual shape.
+
+**Create it:** `Office → Subject Assignments → + Assign Subject`. Leave the
+Subject dropdown empty, fill in the new code and name, tick **Combine two
+existing subjects under this new name**, pick the first and second subject and
+save. Full Marks is the sum of the two subjects' Full Marks, so it is not typed.
+The two subjects must be different, ordinary subjects (a combined subject cannot
+be built from another combined one) and the new subject cannot be a religion
+paper — every student sits their own.
+
+**Enter marks:** `Enter Marks` for the combined subject shows two boxes per
+student, one per component subject, each out of that subject's Full Marks for
+this exam type. Saving stores the total only.
+
+- Both boxes empty → the student is absent in the combined subject.
+- One box empty → that paper was not sat and adds 0 to the total.
+- Pass/fail and the grade are decided on the total; there is no per-part rule.
+- Re-opening the page shows both boxes empty (the split is not stored) and
+  saving replaces the total.
+
+**Import from Excel:** the combined subject's sheet has one column per component
+subject, headed with that subject's name, and the two are added up on import.
+
+**Mark Evaluation:** the combined row has no parts — its Full Marks is derived
+from the two component rows, so only **Pass %** and the **Count** tick are set
+there. Change a component's Full Marks and the combined subject follows.
+
+**Old exams do not change.** The rule applies to **new** exams only: a new exam
+is created with **Use combined subjects** already ticked when its class has a
+combined subject, while an exam that already existed keeps its separate columns
+and its published result. To apply it to an existing exam, tick **Use combined
+subjects** in `Exam List → Edit Exam` — refused for a published exam and for one
+that already holds marks, so create a new exam instead. A special exam may carry
+a combined subject as a paper, but never together with one of its components.
+
 ## 3. Create the exam
 
 `Exam → Add Exam`. Class, Section and Group are dropdowns; the exam **name is

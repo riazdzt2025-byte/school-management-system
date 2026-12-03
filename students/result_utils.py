@@ -106,7 +106,103 @@ def get_exam_students(exam, group=None):
     return students.order_by(F('roll_no').asc(nulls_last=True), 'name', 'pk')
 
 
-def get_exam_subjects(exam, group=None):
+def exam_uses_combined_subjects(exam):
+    """Whether this exam reads a combined subject in place of its two parts.
+
+    An exam that was created before a combined subject existed keeps its own
+    columns (``False``); an exam created afterwards reads the combined subject
+    and never the two subjects it adds up. Exam look-alikes that carry no flag
+    (the ``SimpleNamespace`` probes the Mark Evaluation screen builds) are
+    treated as "not combined", which is what that screen wants.
+    """
+    return bool(getattr(exam, 'use_combined_subjects', False))
+
+
+def combined_subjects_assigned(institution_id, admission_class, group=''):
+    """Combined subjects assigned to an institution + class (+ group).
+
+    Used to decide what a *new* exam should default to and to explain an empty
+    subject list. A blank ``group`` means "any group of this class"; a given
+    group also picks up the group-neutral combined subjects.
+    """
+    from .models import Subject, SubjectRequirement
+
+    if not institution_id or not admission_class:
+        return Subject.objects.none()
+    requirements = SubjectRequirement.objects.filter(
+        institution_id=institution_id,
+        admission_class__in=class_filter_variants(admission_class),
+        subject__is_combined=True,
+    )
+    if group:
+        requirements = requirements.filter(Q(group='') | Q(group=group))
+    return Subject.objects.filter(
+        pk__in=requirements.values_list('subject_id', flat=True).distinct(),
+    ).select_related('component_first', 'component_second').order_by('display_order', 'code', 'name')
+
+
+def scope_has_combined_subjects(institution_id, admission_class, group=''):
+    """True when a combined subject is assigned to this class (+ group)."""
+    return combined_subjects_assigned(institution_id, admission_class, group).exists()
+
+
+def combined_subjects_covering(exam, subject, group=None):
+    """Assigned combined subjects that add up ``subject`` for this exam.
+
+    Lets the marks pages say "enter this under X" instead of the generic
+    "not assigned to any student" when somebody opens one of the two subjects
+    an exam now reads as a combined subject.
+    """
+    from .models import Subject, SubjectRequirement
+
+    if not getattr(exam, 'institution_id', None) or subject is None:
+        return []
+    effective_group = (group if group is not None else getattr(exam, 'group', '')) or ''
+    requirements = SubjectRequirement.objects.filter(
+        institution_id=exam.institution_id,
+        admission_class__in=class_filter_variants(exam.admission_class),
+        subject__is_combined=True,
+    ).filter(Q(subject__component_first=subject) | Q(subject__component_second=subject))
+    if effective_group:
+        requirements = requirements.filter(Q(group='') | Q(group=effective_group))
+    return list(
+        Subject.objects.filter(
+            pk__in=requirements.values_list('subject_id', flat=True).distinct(),
+        ).order_by('display_order', 'code', 'name')
+    )
+
+
+def apply_combined_subject_rule(exam, subjects, combined=None):
+    """Apply the combined-subject reading to an assigned subject list.
+
+    ``combined`` is ``None`` (follow the exam's own flag), ``True`` / ``False``
+    (force one reading) or ``'all'`` (no filtering at all — the Mark Evaluation
+    screen must list every assigned row so both a combined subject and the two
+    subjects it adds up can be configured).
+
+    * combined reading: a subject that an assigned combined subject adds up is
+      left out, because its marks are entered under the combined name.
+    * old reading: combined subjects are left out, so an exam created earlier
+      keeps exactly the columns it was published with.
+
+    The rule is applied *before* Mark Evaluation's "Count" switch, so
+    unticking a combined subject never resurrects its two components.
+    """
+    if combined == 'all':
+        return list(subjects)
+    if combined is None:
+        combined = exam_uses_combined_subjects(exam)
+    if combined:
+        covered = {
+            component.pk
+            for subject in subjects if subject.is_combined
+            for component in subject.components
+        }
+        return [subject for subject in subjects if subject.pk not in covered]
+    return [subject for subject in subjects if not subject.is_combined]
+
+
+def get_exam_subjects(exam, group=None, combined=None):
     """Subjects that actually apply to this exam's institution + class + group.
 
     Marks entry must be group-aware: a Science exam should not offer Business
@@ -121,6 +217,10 @@ def get_exam_subjects(exam, group=None):
     without one (the marks pages then let the user pick a group). When neither
     the exam nor the caller specifies a group, every group's subjects for that
     class are returned.
+
+    ``combined`` selects the combined-subject reading — see
+    :func:`apply_combined_subject_rule`. ``None`` follows the exam's own
+    ``use_combined_subjects`` flag.
 
     The class filter is zero-padding tolerant ('9' matches '09') for the same
     reason as :func:`get_exam_students` — requirements and exams were written
@@ -152,14 +252,20 @@ def get_exam_subjects(exam, group=None):
     subject_ids = list(requirements.values_list('subject_id', flat=True).distinct())
     if not subject_ids:
         return [], False
-    subject_ids = list(active_exam_subject_ids(exam, subject_ids, group=effective_group))
-    if not subject_ids:
+    active_ids = set(active_exam_subject_ids(exam, subject_ids, group=effective_group))
+    if not active_ids:
         return [], True
     # The printed register follows the examination subject serial/code
     # (101, 102, 107, 108, 136, 150 in the school's result format), not
     # alphabetical subject names. This keeps marks entry, imports and the
     # result sheet in the same predictable order.
-    return list(Subject.objects.filter(pk__in=subject_ids).order_by('display_order', 'code', 'name')), True
+    subjects = list(
+        Subject.objects.filter(pk__in=subject_ids)
+        .select_related('component_first', 'component_second')
+        .order_by('display_order', 'code', 'name')
+    )
+    subjects = apply_combined_subject_rule(exam, subjects, combined=combined)
+    return [subject for subject in subjects if subject.pk in active_ids], True
 
 
 def active_exam_subject_ids(exam, subject_ids, group=None):
@@ -237,6 +343,10 @@ def no_subjects_assigned_message(exam):
 SUBJECTS_NOT_ASSIGNED = 'not_assigned'
 SUBJECTS_ALL_DISABLED = 'all_disabled'
 SUBJECTS_NO_STUDENT = 'no_student'
+# The class only has combined subject(s) assigned and this exam was created
+# before them, so it still reads the old separate columns (which no longer
+# exist on the assignment list).
+SUBJECTS_COMBINED_NOT_APPLIED = 'combined_not_applied'
 
 
 def exam_type_label(exam):
@@ -255,17 +365,19 @@ def exam_type_label(exam):
     return dict(Exam.EXAM_TYPE_CHOICES).get(raw, raw or 'this exam type')
 
 
-def subject_availability_diagnosis(exam, students=None, group=None):
+def subject_availability_diagnosis(exam, students=None, group=None, combined=None):
     """Explain *why* this exam has no subject to enter marks for.
 
     Returns ``(reason, message)`` where ``reason`` is one of
     :data:`SUBJECTS_NOT_ASSIGNED` / :data:`SUBJECTS_ALL_DISABLED` /
-    :data:`SUBJECTS_NO_STUDENT`, and ``message`` is a sentence that names the
-    cause and the screen that fixes it. Views turn ``reason`` into the right
-    link (or, when the user has no permission for it, into the name of the
-    department that does).
+    :data:`SUBJECTS_NO_STUDENT` / :data:`SUBJECTS_COMBINED_NOT_APPLIED`, and
+    ``message`` is a sentence that names the cause and the screen that fixes
+    it. Views turn ``reason`` into the right link (or, when the user has no
+    permission for it, into the name of the department that does).
 
     ``students`` may be passed in to reuse a list the view already loaded.
+    ``combined`` is forwarded to :func:`get_exam_subjects` (the Mark
+    Evaluation screen passes ``'all'`` because it configures every row).
     The function never raises for a partial exam object — a missing
     institution is reported as "nothing assigned", matching
     :func:`get_exam_subjects`.
@@ -307,7 +419,7 @@ def subject_availability_diagnosis(exam, students=None, group=None):
             " marks for — admit the students first."
         )
 
-    subjects, _is_filtered = get_exam_subjects(exam, group=group)
+    subjects, _is_filtered = get_exam_subjects(exam, group=group, combined=combined)
     subjects = [subject for subject in subjects if subject.pk in active_ids]
     student_subject_ids = get_student_subject_ids(
         exam, students, subjects=subjects, group=group,
@@ -317,6 +429,32 @@ def subject_availability_diagnosis(exam, students=None, group=None):
         # Subjects are available — the caller should not be showing an empty
         # state at all.
         return '', ''
+
+    # Nothing left after the combined-subject rule. The two causes are very
+    # different: an exam created before the combined subject was set up (it
+    # still reads the old columns) and a combined subject that is switched off.
+    if combined != 'all':
+        uses_combined = (
+            exam_uses_combined_subjects(exam) if combined is None else bool(combined)
+        )
+        combined_subjects = list(combined_subjects_assigned(
+            exam.institution_id, exam.admission_class, effective_group,
+        ))
+        if combined_subjects and not uses_combined:
+            names = ', '.join(f'"{subject.name}"' for subject in combined_subjects)
+            return SUBJECTS_COMBINED_NOT_APPLIED, (
+                f"Class {exam.admission_class} has the combined subject(s) {names} assigned,"
+                " but this exam keeps the old separate columns. Create a new exam, or tick"
+                " \"Use combined subjects\" in Edit Exam, to enter marks under the combined name."
+            )
+        switched_off = [subject for subject in combined_subjects if subject.pk not in active_ids]
+        if switched_off:
+            names = ', '.join(f'"{subject.name}"' for subject in switched_off)
+            return SUBJECTS_ALL_DISABLED, (
+                f"The combined subject(s) {names} assigned to Class {exam.admission_class}"
+                f" are switched off in Mark Evaluation for {exam_type_label(exam)}"
+                " — tick \"Count\" beside them, then come back."
+            )
 
     # Assigned and active, but no student in this class/group takes any of
     # them. With optional-only rows that means the office has not recorded a
@@ -544,16 +682,16 @@ def get_student_subject_ids(exam, students, subjects=None, group=None):
     return assigned
 
 
-def get_exam_subjects_for_students(exam, students, group=None):
+def get_exam_subjects_for_students(exam, students, group=None, combined=None):
     """``get_exam_subjects`` narrowed to subjects assigned to these students.
 
     Marks entry, Excel import and their templates must not offer optional
     subjects not selected during admission, or religion papers no student in
     the exam sits (Christian / Buddhist papers in a school that has none), so a
     teacher never sees a subject they cannot use. Returns (subjects_list,
-    is_filtered) like :func:`get_exam_subjects`.
+    is_filtered) like :func:`get_exam_subjects`; ``combined`` is forwarded.
     """
-    subjects, is_filtered = get_exam_subjects(exam, group=group)
+    subjects, is_filtered = get_exam_subjects(exam, group=group, combined=combined)
     subjects = list(subjects)
     student_subject_ids = get_student_subject_ids(
         exam, students, subjects=subjects, group=group,
@@ -586,19 +724,101 @@ def get_exam_group_choices(exam):
     return [(code, label) for code, label in Student.GROUP_CHOICES if code in codes]
 
 
+class CombinedMarksConfig:
+    """How one combined subject is marked in one exam.
+
+    A combined subject is graded as ONE subject: Full Marks is the sum of its
+    two component subjects' Full Marks for this exam, and the grade and the
+    pass mark are decided on that total alone. It has no CQ / MCQ / Practical /
+    Weekly Test parts of its own — the two component numbers are typed
+    straight into the marks page (or the Excel sheet) and added up there, and
+    only the total is stored.
+
+    ``own_config`` is the combined subject's own resolved row (its
+    ``SubjectMarkSetting`` or the ``Subject`` defaults), which is where the
+    pass percentage comes from.
+    """
+
+    def __init__(self, own_config, component_configs):
+        self.own_config = own_config
+        self.component_configs = list(component_configs)
+        summed = sum(int(config.full_marks or 0) for config in self.component_configs)
+        # A combined subject whose two components are missing is broken data,
+        # not a subject out of 0 — fall back to its own Full Marks.
+        self.full_marks = summed or int(own_config.full_marks or 0)
+        self.pass_percentage = own_config.pass_percentage or 0
+        # The two components are not CQ/MCQ parts: a missing component is not
+        # a "failed part", it is simply 0 in the total.
+        self.require_all_parts_pass = False
+        self.cq_marks = None
+        self.mcq_marks = None
+        self.practical_marks = None
+        self.weekly_test_marks = None
+
+    @property
+    def parts(self):
+        return []
+
+    @property
+    def has_parts(self):
+        return False
+
+    @property
+    def parts_total(self):
+        return 0
+
+    @property
+    def parts_match_full_marks(self):
+        return True
+
+    @property
+    def pass_marks(self):
+        return round(self.full_marks * self.pass_percentage / 100, 1)
+
+    def part_pass_marks(self, max_marks):
+        return round(max_marks * self.pass_percentage / 100, 1)
+
+    @property
+    def has_cq_mcq_split(self):
+        return False
+
+
+def _with_combined_configs(subjects, configs):
+    """Replace each combined subject's config with a :class:`CombinedMarksConfig`."""
+    resolved = {}
+    for subject in subjects:
+        if subject.is_combined:
+            resolved[subject.pk] = CombinedMarksConfig(
+                configs[subject.pk],
+                [configs[component.pk] for component in subject.components],
+            )
+        else:
+            resolved[subject.pk] = configs[subject.pk]
+    return resolved
+
+
 def get_subject_marks_map(exam, subjects, group=None):
     """Resolve every paper's marks configuration in one query, not one per cell.
 
-    Returns ``{subject_pk: SubjectMarkSetting_or_Subject}``.  Priority is
-    exactly :func:`get_subject_marks`: exact group before blank group, then
-    the exam's class spelling before its zero-padding variants, then the
-    Subject defaults.  This is a calculation-local snapshot, never a cached
-    published result: the next calculation sees edited marks/settings.
+    Returns ``{subject_pk: SubjectMarkSetting_or_Subject}`` — or a
+    :class:`CombinedMarksConfig` for a combined subject, whose Full Marks is
+    the sum of its two components.  Priority is exactly
+    :func:`get_subject_marks`: exact group before blank group, then the exam's
+    class spelling before its zero-padding variants, then the Subject
+    defaults.  This is a calculation-local snapshot, never a cached published
+    result: the next calculation sees edited marks/settings.
     """
     from .models import SubjectMarkSetting
 
     subjects = list(subjects)
-    configs = {subject.pk: subject for subject in subjects}
+    # A combined subject's Full Marks comes from its two components, so their
+    # configurations are resolved in the same pass.
+    everything = {}
+    for subject in subjects:
+        everything.setdefault(subject.pk, subject)
+        for component in subject.components:
+            everything.setdefault(component.pk, component)
+    configs = dict(everything)
     if not configs:
         return {}
     institution_id = getattr(exam, 'institution_id', None)
@@ -606,7 +826,7 @@ def get_subject_marks_map(exam, subjects, group=None):
         institution_id = getattr(getattr(exam, 'institution', None), 'pk', None)
     exam_type = getattr(exam, 'exam_type', '') or ''
     if not institution_id or not exam_type:
-        return configs
+        return _with_combined_configs(subjects, configs)
 
     effective_group = (group if group is not None else getattr(exam, 'group', '')) or ''
     exam_class = str(exam.admission_class)
@@ -629,7 +849,7 @@ def get_subject_marks_map(exam, subjects, group=None):
         if setting.subject_id not in priority_by_subject or priority < priority_by_subject[setting.subject_id]:
             configs[setting.subject_id] = setting
             priority_by_subject[setting.subject_id] = priority
-    return configs
+    return _with_combined_configs(subjects, configs)
 
 
 def get_subject_marks(exam, subject, group=None):

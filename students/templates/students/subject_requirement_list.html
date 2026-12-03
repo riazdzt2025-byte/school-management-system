@@ -199,7 +199,7 @@ for are shown as owned by another department instead of as dead links.
                     <td>{{ req.institution.name }}</td>
                     <td>{{ req.admission_class }}</td>
                     <td>{{ req.get_group_display|default:"Any" }}</td>
-                    <td>{{ req.subject.code }} — {{ req.subject.name }}</td>
+                    <td>{{ req.subject.code }} — {{ req.subject.name }}{% if req.subject.is_combined %} <span class="badge bg-secondary" title="Two subjects entered under this name and added up">Combined: {{ req.subject.component_first.name }} + {{ req.subject.component_second.name }}</span>{% endif %}</td>
                     <td>{{ req.optional_set_key|default:req.condition_religion|default:"-" }}</td>
                     <td class="d-flex gap-1 align-items-center flex-wrap">
                         {% if perms.students.change_subjectrequirement %}

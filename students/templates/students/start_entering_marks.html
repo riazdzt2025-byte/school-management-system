@@ -162,7 +162,8 @@
             all.forEach(function(s) {
                 var opt = document.createElement('option');
                 opt.value = s.id;
-                opt.textContent = s.name + ' (' + s.code + ')';
+                opt.textContent = s.name + ' (' + s.code + ')'
+                    + (s.components && s.components.length ? ' — ' + s.components.join(' + ') : '');
                 subjectSelect.appendChild(opt);
             });
         });
