@@ -1,9 +1,12 @@
-{% extends 'students/base.html' %}
+{% extends 'students/base.html' %}{% load static %}
 
 {% block title %}Enter Marks - {{ block.super }}{% endblock %}
 
 {% block extra_style %}
     .marks-input { width: 100px; }
+    .marks-input.is-invalid { border-color: #dc3545; }
+    .marks-grid-errors { display: none; }
+    .marks-grid-errors.is-visible { display: block; }
     .part-missing { background: #fff3cd; }
     tr.row-not-sitting td { color: #adb5bd; background: #f8f9fa; }
     tr.row-not-sitting .badge-not-sitting {
@@ -97,9 +100,11 @@
     </div>
     {% endif %}
 
+    <div class="alert alert-danger py-2 marks-grid-errors" data-marks-grid-errors role="alert" aria-live="assertive"></div>
+
     <div class="table-card">
         <div class="table-responsive">
-            <table class="table table-striped mb-0">
+            <table class="table table-striped mb-0" data-marks-grid>
                 <thead>
                     <tr>
                         <th>Roll</th>
@@ -132,9 +137,13 @@
                             {% for value in row.part_values %}
                             <td class="{% if value.missing %}part-missing{% endif %}">
                                 {% if row.sits_subject %}
-                                <input type="number" name="{{ value.key }}_{{ row.student.pk }}"
-                                       value="{{ value.value }}" step="0.01" min="0" max="{{ value.max_marks }}"
+                                <input type="text" inputmode="decimal" autocomplete="off"
+                                       name="{{ value.key }}_{{ row.student.pk }}"
+                                       value="{{ value.value }}"
+                                       data-mark-input data-mark-max="{{ value.max_marks }}"
+                                       data-mark-label="{{ value.label }} mark for {{ row.student.name }}"
                                        class="form-control marks-input"
+                                       aria-label="{{ value.label }} mark for {{ row.student.name }}"
                                        placeholder="{{ value.pass_marks }} to pass">
                                 {% if value.missing %}
                                 <div class="text-danger" style="font-size:.72rem;">not entered</div>
@@ -146,7 +155,12 @@
                         {% else %}
                         <td>
                             {% if row.sits_subject %}
-                            <input type="number" name="marks_{{ row.student.pk }}" value="{{ row.marks_obtained }}" step="0.01" min="0" max="{{ marks_config.full_marks }}" class="form-control marks-input">
+                            <input type="text" inputmode="decimal" autocomplete="off"
+                                   name="marks_{{ row.student.pk }}" value="{{ row.marks_obtained }}"
+                                   data-mark-input data-mark-max="{{ marks_config.full_marks }}"
+                                   data-mark-label="Mark for {{ row.student.name }}"
+                                   class="form-control marks-input"
+                                   aria-label="Mark for {{ row.student.name }}">
                             {% else %}&nbsp;{% endif %}
                         </td>
                         {% endif %}
@@ -164,4 +178,8 @@
     <a class="btn btn-outline-navy mt-3" href="{% url 'select_marks_subject' exam.pk %}{% if selected_group %}?group={{ selected_group }}{% endif %}">Back to Subjects</a>
     <a class="btn btn-outline-navy mt-3" href="{% url 'exam_list' %}">Exam List</a>
 </form>
+{% endblock %}
+
+{% block extra_script %}
+<script src="{% static 'students/js/marks_grid.js' %}"></script>
 {% endblock %}
