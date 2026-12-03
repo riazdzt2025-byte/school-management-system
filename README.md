@@ -35,6 +35,7 @@ A web-based Student Management System built with Python and Django, inspired by 
    - Indoor/outdoor seat-plan generation
    - Teacher signature sheet
    - Exam publish toggle
+   - Copy Exam: open the next round (e.g. the annual final scholarship model test) from a previous exam's setup — candidates and papers carry over pre-ticked; marks, publish state and seat plan never copy
 - **Admin/HR Module**
    - Employee CRUD
    - Employee status changes and status history

@@ -1,6 +1,6 @@
 {% extends 'students/base.html' %}
 
-{% block title %}{% if exam %}Edit{% else %}New{% endif %} Exam - {{ block.super }}{% endblock %}
+{% block title %}{% if exam %}Edit{% elif copy_source %}Copy{% else %}New{% endif %} Exam - {{ block.super }}{% endblock %}
 
 {% block extra_style %}
     .cand-filter-bar {
@@ -48,11 +48,27 @@
 {% block content %}
 <div class="page-header">
     <div>
-        <h1>{% if exam %}Edit{% else %}New{% endif %} Exam</h1>
+        <h1>{% if exam %}Edit{% elif copy_source %}Copy{% else %}New{% endif %} Exam</h1>
     </div>
 </div>
 
 <div class="table-card p-4">
+    {% if copy_source %}
+    <div class="alert alert-primary small mb-3">
+        <i class="bi bi-files me-1"></i>
+        Copying <strong>{{ copy_source.name }}</strong> (Class {{ copy_source.admission_class }},
+        {{ copy_source.get_exam_type_display }}, session {{ copy_source.session }}).
+        পরীক্ষার্থী ও বিষয়ের টিক আগের পরীক্ষা থেকে বসানো হয়েছে — নাম / সেশন / তারিখ বদলে Save করুন।
+        <strong>নম্বর কপি হয় না</strong> — নতুন পরীক্ষাটি খালি খাতা হিসেবে তৈরি হবে এবং রেজাল্ট unpublished থাকবে।
+    </div>
+    {% if skipped_candidates %}
+    <div class="alert alert-warning small mb-3">
+        <i class="bi bi-exclamation-triangle me-1"></i>
+        {{ skipped_candidates }} candidate(s) of the previous exam are no longer on the active roll
+        (archived / transferred / discontinued) and were left out. Review the ticked candidates before saving.
+    </div>
+    {% endif %}
+    {% endif %}
     <div class="alert alert-info small mb-4">
         Exam results are permanent. Use the approved exam names and select class/section from the dropdowns.
     </div>
@@ -297,7 +313,7 @@
         </div>
 
         <div class="d-flex gap-2 mt-3">
-            <button class="btn btn-navy">Save</button>
+            <button class="btn btn-navy">{% if copy_source %}Save Copy{% else %}Save{% endif %}</button>
             <a class="btn btn-outline-navy" href="{% url 'exam_list' %}">Cancel</a>
         </div>
     </form>
