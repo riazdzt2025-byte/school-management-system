@@ -50,6 +50,7 @@ urlpatterns = [
     path('students/<int:pk>/certificates/', views.certificate_list, name='certificate_list'),
     path('exams/', views.exam_list, name='exam_list'),
     path('exams/add/', views.add_exam, name='add_exam'),
+    path('exams/<int:pk>/copy/', views.copy_exam, name='copy_exam'),
     path('exams/<int:pk>/edit/', views.edit_exam, name='edit_exam'),
     path('exams/<int:pk>/delete/', views.delete_exam, name='delete_exam'),
     path('exams/<int:pk>/publish-toggle/', views.toggle_publish_exam, name='toggle_publish_exam'),

@@ -118,6 +118,11 @@ DATABASES = {
     'default': dj_database_url.config(
         default=f'sqlite:///{BASE_DIR / "db.sqlite3"}',
         conn_max_age=600,
+        # Serverless Postgres (e.g. Neon) suspends idle computes, which kills
+        # pooled connections kept alive by conn_max_age. Health checks make
+        # Django drop and reopen a dead connection instead of raising
+        # "connection already closed" on the first request after a cold start.
+        conn_health_checks=True,
     )
 }
 

@@ -74,6 +74,11 @@ becomes one scrollable column, sized to the viewport.
             <a class="dropdown-item" href="{% url 'seat_plan_list' exam.pk %}">
                 <i class="bi bi-grid-3x3-gap me-2 text-dark"></i>Seat Plan
             </a>
+            {% if perms.students.add_exam %}
+            <a class="dropdown-item" href="{% url 'copy_exam' exam.pk %}">
+                <i class="bi bi-files me-2 text-primary"></i>Copy Exam
+            </a>
+            {% endif %}
             {% if perms.students.change_exam %}
             <a class="dropdown-item" href="{% url 'edit_exam' exam.pk %}">
                 <i class="bi bi-pencil me-2 text-warning"></i>Edit Exam

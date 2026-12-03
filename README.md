@@ -35,6 +35,7 @@ A web-based Student Management System built with Python and Django, inspired by 
    - Indoor/outdoor seat-plan generation
    - Teacher signature sheet
    - Exam publish toggle
+   - Copy Exam: open the next round (e.g. the annual final scholarship model test) from a previous exam's setup — candidates and papers carry over pre-ticked; marks, publish state and seat plan never copy
 - **Admin/HR Module**
    - Employee CRUD
    - Employee status changes and status history
@@ -142,6 +143,27 @@ install Django 5.2 instead (`pip install "Django>=5.2,<6"`) — this project use
 Behind an HTTPS reverse proxy (Render, Nginx) set `TRUST_FORWARDED_PROTO=True`
 and `CSRF_TRUSTED_ORIGINS=https://your-host` — without them, login POSTs fail with
 a CSRF 403. See [`.env.example`](.env.example).
+
+### Database on Neon (app stays on Render)
+
+The app reads `DATABASE_URL`, so the database can live anywhere Postgres does —
+including [Neon](https://neon.tech) instead of Render's own Postgres (whose free
+tier expires after 30 days):
+
+1. Create a Neon project (pick a region near the Render service) and copy its
+   connection string, keeping `?sslmode=require`.
+2. In Render → service → **Environment**, set `DATABASE_URL` to that string.
+3. Redeploy. `scripts/render_start.sh` runs `migrate` + `ensure_baseline_data`
+   on boot, so an empty Neon database is brought up automatically.
+4. Moving existing data: with the old `DATABASE_URL` still set, run
+   `manage.py backup_data` (writes a `pg_dump` custom-format `db.dump`), then
+   point `DATABASE_URL` at Neon and run
+   `manage.py restore_backup --backup <backup-folder> --yes` — it restores into
+   whichever database is configured. Both commands need the PostgreSQL client
+   tools (`pg_dump` / `pg_restore`) on `PATH`.
+
+Idle Neon computes suspend; Django's connection health checks are enabled so
+the first request after a cold start reconnects instead of erroring.
 
 ## Roadmap — portfolio status (2026-09-17, `main` @ ee2bc7b)
 

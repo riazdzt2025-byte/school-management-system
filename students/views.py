@@ -5902,6 +5902,89 @@ def add_exam(request):
 
 
 @login_required
+@permission_required('students.add_exam', raise_exception=True)
+def copy_exam(request, pk):
+    """Create a new exam from a previous one's setup.
+
+    The Add Exam form opens pre-filled from the source exam — institution,
+    class, exam type, session and (for a special exam) the ticked candidates
+    and papers — so the next round (e.g. the annual final scholarship model
+    test) is a rename-and-save job instead of re-ticking fifty pupils.
+
+    What is deliberately NOT copied: marks, publish state, seat plan and tie
+    orders. The copy is a fresh, unpublished exam with empty mark rows; only
+    the setup carries over. The exam date starts blank because the new exam
+    sits on a new day.
+    """
+    source = _get_scoped_object_or_404(request, Exam, pk, lambda e: e.institution)
+
+    if request.method == 'POST':
+        form = ExamForm(request.POST, user=request.user)
+        if form.is_valid():
+            exam = form.save()
+            record_audit(
+                request.user, 'exam_copied', exam,
+                snapshot={
+                    'name': exam.name, 'exam_type': exam.exam_type,
+                    'admission_class': exam.admission_class, 'session': exam.session,
+                    'is_special': exam.is_special,
+                },
+                details={
+                    'source_exam_id': source.pk,
+                    'source_exam_name': source.name,
+                    'candidate_count': exam.special_students.count(),
+                    'paper_count': exam.special_subjects.count(),
+                },
+            )
+            messages.success(request, f'Exam copied from “{source.name}” — saved as “{exam.name}”.')
+            if exam.is_special:
+                messages.info(
+                    request,
+                    f'{exam.special_students.count()} candidate(s) and '
+                    f'{exam.special_subjects.count()} paper(s) carried over. '
+                    'No marks were copied — enter the new marks for this exam.',
+                )
+            return redirect('exam_list')
+    else:
+        initial = {
+            'institution': source.institution_id,
+            'admission_class': source.admission_class,
+            'section': source.section,
+            'group': source.group,
+            'exam_type': source.exam_type,
+            'session': source.session,
+            'is_special': source.is_special,
+            'special_result_enabled': source.special_result_enabled,
+        }
+        # A hand-named special exam keeps its title in the box so the office
+        # can adjust it (…Model Test-1 → Final Model Test); a generated title
+        # stays blank and regenerates from the new type/session.
+        if source.is_special and source.name != auto_exam_name(source.exam_type, source.session):
+            initial['custom_name'] = source.name
+        form = ExamForm(initial=initial, user=request.user)
+
+    student_ids, subject_ids = _special_exam_selection(request, source)
+    # Candidates who left the active roll since the source exam (archived,
+    # transferred, discontinued) are not offered by the form — drop their
+    # ticks and say how many were skipped instead of failing validation.
+    skipped_candidates = 0
+    if request.method != 'POST' and source.is_special:
+        offered_ids = set(form.fields['special_students'].queryset.values_list('pk', flat=True))
+        kept = [pk for pk in student_ids if pk in offered_ids]
+        skipped_candidates = len(student_ids) - len(kept)
+        student_ids = kept
+
+    return render(request, 'students/add_exam.html', {
+        'form': form,
+        'copy_source': source,
+        'skipped_candidates': skipped_candidates,
+        'institutions_data_json': _institutions_data_json(request),
+        'selected_special_student_ids': student_ids,
+        'selected_special_subject_ids': subject_ids,
+    })
+
+
+@login_required
 @permission_required('students.change_exam', raise_exception=True)
 def edit_exam(request, pk):
     exam = _get_scoped_object_or_404(request, Exam, pk, lambda e: e.institution)
