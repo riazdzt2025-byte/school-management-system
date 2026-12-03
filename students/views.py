@@ -71,6 +71,7 @@ from .result_utils import (
     get_subject_marks,
     get_subject_marks_map,
     no_subjects_assigned_message,
+    parse_mark_text,
     published_exams_affected_by_assignment,
     unmarked_assigned_subjects,
     religion_paper_for,
@@ -6516,10 +6517,17 @@ def enter_marks(request, pk, subject_pk):
                     if raw == '':
                         values[part['key']] = None
                         continue
-                    try:
-                        number = Decimal(raw)
-                    except InvalidOperation:
+                    # Bengali digits and a comma decimal separator are accepted
+                    # (see parse_mark_text); anything unparseable is skipped.
+                    number = parse_mark_text(raw)
+                    if number is None:
                         problem = f'{part["label"]} mark for {student.name} is not a number'
+                        break
+                    if number.as_tuple().exponent < -2:
+                        problem = (
+                            f'{part["label"]} mark for {student.name} must have '
+                            'at most 2 decimal places'
+                        )
                         break
                     if number < 0 or number > part['max_marks']:
                         problem = (
@@ -6547,10 +6555,12 @@ def enter_marks(request, pk, subject_pk):
             raw = (request.POST.get(f'marks_{student.pk}') or '').strip()
             if raw == '':
                 continue
-            try:
-                marks_value = Decimal(raw)
-            except InvalidOperation:
+            marks_value = parse_mark_text(raw)
+            if marks_value is None:
                 skipped.append(f'Mark for {student.name} is not a number')
+                continue
+            if marks_value.as_tuple().exponent < -2:
+                skipped.append(f'Mark for {student.name} must have at most 2 decimal places')
                 continue
             if marks_value < 0 or marks_value > marks_config.full_marks:
                 skipped.append(

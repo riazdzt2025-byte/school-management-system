@@ -6,7 +6,7 @@ screen: who belongs to an exam, and how a mark turns into a grade. Both live
 here so there is exactly one implementation of each.
 """
 from collections import defaultdict
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 from django.db.models import Q, F
 
@@ -665,6 +665,40 @@ def resolve_mark_setting(institution, admission_class, subject, exam_type, group
             if setting:
                 return setting
     return None
+
+
+_BENGALI_DIGIT_TRANSLATION = str.maketrans('০১২৩৪৫৬৭৮৯', '0123456789')
+
+
+def parse_mark_text(raw):
+    """Parse a mark typed into the marks grid into a ``Decimal``, or ``None``.
+
+    The marks-entry page accepts whatever the teacher's keyboard produces:
+    Bengali digits (``৭৫.৫``), a comma decimal separator (``75,5``) or a
+    plain ASCII number. Blank input means "nothing entered" and also returns
+    ``None`` — the caller checks the raw text first when it needs to tell
+    the two apart.
+
+    Anything that is not a plain number — letters, two decimal points, NaN,
+    infinity — returns ``None`` instead of raising, so one bad cell is
+    skipped with an error message rather than crashing the whole save.
+    """
+    if raw is None:
+        return None
+    text = str(raw).strip().translate(_BENGALI_DIGIT_TRANSLATION).replace(',', '.')
+    if not text:
+        return None
+    if text.endswith('.') and text.count('.') == 1:
+        # "75." is a half-typed "75.5"; a teacher who saves mid-keystroke
+        # means 75, not an error.
+        text = text[:-1]
+    try:
+        number = Decimal(text)
+    except InvalidOperation:
+        return None
+    if not number.is_finite():
+        return None
+    return number
 
 
 def get_grade(percentage):
