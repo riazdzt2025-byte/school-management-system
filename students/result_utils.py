@@ -1498,6 +1498,197 @@ def golden_a_plus(result):
     return bool(graded) and all((cell.get('grade') or '') == 'A+' for cell in graded)
 
 
+def result_card_class_summary(results):
+    """Class-level figures shared by each card in a result-card print run.
+
+    The denominator and grade counts use the complete exam cohort (including
+    students with no marks), while Highest Marks is the largest total that was
+    actually attempted.  Subject-level highs are added by
+    :func:`prepare_result_card_results` because they need the printed columns.
+    """
+    results = list(results)
+    total_students = len(results)
+    pass_count = sum(1 for result in results if result.get('status') == 'Pass')
+    a_plus_students = sum(1 for result in results if (result.get('grade') or '') == 'A+')
+    highest_totals = [
+        result.get('total_obtained')
+        for result in results
+        if result.get('has_marks') and result.get('total_obtained') is not None
+    ]
+    return {
+        'total_students': total_students,
+        'pass_count': pass_count,
+        'fail_count': total_students - pass_count,
+        'pass_rate': int(100 * pass_count / total_students) if total_students else 0,
+        'a_plus_students': a_plus_students,
+        'golden_a_plus': sum(1 for result in results if golden_a_plus(result)),
+        'highest_marks': max(highest_totals, default=Decimal('0')),
+    }
+
+
+def _result_card_merit_rating(result):
+    """Short qualitative rating for the result card's closing summary."""
+    if not result.get('has_marks'):
+        return 'No Result'
+    return {
+        'A+': 'Excellent Result',
+        'A': 'Very Good Result',
+        'A-': 'Good Result',
+        'B': 'Satisfactory Result',
+        'C': 'Needs Improvement',
+        'D': 'Needs Improvement',
+        'F': 'Needs Improvement',
+    }.get(result.get('grade'), 'Needs Improvement')
+
+
+def prepare_result_card_results(exam, results, group=None):
+    """Decorate result rows with the class and paper details printed on cards.
+
+    This is deliberately separate from :func:`build_exam_results`: result
+    calculation stays presentation-neutral, while both the single-card route
+    and the complete class print run get the same component marks, subject
+    requirement labels, highest marks, class statistics and rating rules.
+    Database reads are bulked by subject/cohort rather than done per cell.
+
+    Returns ``(class_summary, results)``. The result dictionaries and their
+    subject-result cells are enriched in place so callers can preserve the
+    existing result context/API.
+    """
+    from .models import SubjectRequirement
+
+    rows = list(results)
+    class_summary = result_card_class_summary(rows)
+    physical_subjects = {}
+    for result in rows:
+        for cell in result.get('subject_results', []):
+            column = cell.get('subject')
+            if getattr(column, 'is_religion_column', False):
+                for paper in getattr(column, 'subjects', []):
+                    physical_subjects[paper.pk] = paper
+                continue
+            paper = cell.get('paper') or column
+            if getattr(paper, 'pk', None):
+                physical_subjects[paper.pk] = paper
+
+    marks_configs = get_subject_marks_map(exam, physical_subjects.values(), group=group)
+    requirements_by_subject_group = {}
+    if getattr(exam, 'institution_id', None) and physical_subjects:
+        class_variants = class_filter_variants(exam.admission_class)
+        class_rank = {str(exam.admission_class): 0}
+        for variant in class_variants:
+            class_rank.setdefault(variant, len(class_rank))
+        requirement_rows = SubjectRequirement.objects.filter(
+            institution_id=exam.institution_id,
+            admission_class__in=class_variants,
+            subject_id__in=physical_subjects,
+        ).values('subject_id', 'group', 'requirement_type', 'admission_class')
+        for requirement in sorted(
+            requirement_rows,
+            key=lambda row: class_rank.get(row['admission_class'], 99),
+        ):
+            requirements_by_subject_group.setdefault(
+                (requirement['subject_id'], requirement['group'] or ''),
+                requirement['requirement_type'],
+            )
+
+    highest_by_column = {}
+    for result in rows:
+        for cell in result.get('subject_results', []):
+            column = cell.get('subject')
+            if not getattr(column, 'pk', None):
+                continue
+            obtained = cell.get('obtained')
+            if (
+                cell.get('not_applicable') or cell.get('absent')
+                or cell.get('pending') or obtained is None
+            ):
+                continue
+            current = highest_by_column.get(column.pk)
+            if current is None or obtained > current:
+                highest_by_column[column.pk] = obtained
+
+    effective_group = (group if group is not None else getattr(exam, 'group', '')) or ''
+    for result in rows:
+        result['result_card_completeness'] = (
+            'Complete'
+            if result.get('has_marks')
+            and not result.get('absent_subject_count')
+            and not result.get('pending_subject_count')
+            else 'Incomplete'
+        )
+        result['result_card_merit_rating'] = _result_card_merit_rating(result)
+        for cell in result.get('subject_results', []):
+            column = cell.get('subject')
+            if column is None:
+                continue
+            paper = cell.get('paper') or column
+            is_religion = getattr(column, 'is_religion_column', False)
+            paper_pk = getattr(paper, 'pk', None) if not is_religion else getattr(cell.get('paper'), 'pk', None)
+            config = marks_configs.get(paper_pk) if paper_pk else None
+            configured_parts = list(getattr(config, 'parts', []))
+            configured_keys = {part['key'] for part in configured_parts}
+            obtained_parts = {
+                part['key']: part
+                for part in cell.get('parts', [])
+                if part.get('key')
+            }
+
+            written_key = None
+            if 'cq' in configured_keys:
+                written_key = 'cq'
+            elif configured_keys == {'weekly_test'}:
+                written_key = 'weekly_test'
+            written_is_total = not configured_keys
+            written_configured = written_is_total or written_key is not None
+
+            def part_mark(key):
+                part = obtained_parts.get(key)
+                return part.get('obtained') if part else None
+
+            cell['card_written_mark'] = (
+                cell.get('obtained') if written_is_total and not cell.get('absent')
+                else part_mark(written_key) if written_key and not cell.get('absent')
+                else None
+            )
+            cell['card_written_configured'] = written_configured
+            cell['card_written_absent'] = bool(cell.get('absent') and written_configured)
+            cell['card_mcq_mark'] = part_mark('mcq') if not cell.get('absent') else None
+            cell['card_mcq_configured'] = 'mcq' in configured_keys
+            cell['card_mcq_absent'] = bool(cell.get('absent') and 'mcq' in configured_keys)
+            cell['card_lab_mark'] = part_mark('practical') if not cell.get('absent') else None
+            cell['card_lab_configured'] = 'practical' in configured_keys
+            cell['card_lab_absent'] = bool(cell.get('absent') and 'practical' in configured_keys)
+            cell['card_other_parts'] = [
+                {
+                    'label': part['label'],
+                    'obtained': part_mark(part['key']) if not cell.get('absent') else None,
+                    'absent': bool(cell.get('absent')),
+                }
+                for part in configured_parts
+                if part['key'] not in {'cq', 'mcq', 'practical'}
+            ]
+            cell['card_highest'] = highest_by_column.get(column.pk)
+            cell['card_code'] = getattr(column, 'code', getattr(paper, 'code', ''))
+            cell['card_name'] = getattr(column, 'name', getattr(paper, 'name', ''))
+
+            student_group = effective_group or (getattr(result.get('student'), 'group', '') or '')
+            requirement_type = None
+            if paper_pk:
+                requirement_type = (
+                    requirements_by_subject_group.get((paper_pk, student_group))
+                    or requirements_by_subject_group.get((paper_pk, ''))
+                )
+            category = getattr(paper, 'category', '')
+            cell['card_requirement_label'] = (
+                'Optional'
+                if category in {'OPTIONAL', 'FOURTH'} or requirement_type == 'OPTIONAL'
+                else 'Compulsory'
+            )
+            cell['card_grade_point'] = cell.get('point')
+
+    return class_summary, rows
+
+
 def grade_distribution_report(results, sheet_columns):
     """Grade counts for the printed Results Summary page.
 

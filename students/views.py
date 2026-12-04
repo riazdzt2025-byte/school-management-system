@@ -80,6 +80,7 @@ from .result_utils import (
     grade_distribution_report,
     grade_scale_rows,
     golden_a_plus,
+    prepare_result_card_results,
     subject_availability_diagnosis,
     unassigned_mark_subjects,
     failed_subject_rows,
@@ -7474,8 +7475,21 @@ def _exam_result(request, exam, student_pk):
     student = _get_scoped_object_or_404(
         request, Student, student_pk, lambda s: s.institution,
     )
-    _, results = build_exam_results(exam, group=exam.group or None)
-    return student, next((r for r in results if r['student'].pk == student.pk), None)
+    columns, results = build_exam_results(exam, group=exam.group or None)
+    result = next((row for row in results if row['student'].pk == student.pk), None)
+    return student, result, columns, results
+
+
+def _result_card_section_group_label(exam, group=None):
+    """The section and human-readable group printed in the class info box."""
+    from .models import Student
+
+    effective_group = (group if group is not None else exam.group) or ''
+    group_label = dict(Student.GROUP_CHOICES).get(effective_group, '')
+    section = (exam.section or '').strip()
+    if section and group_label:
+        return f'{section} ({group_label})'
+    return section or group_label or 'All'
 
 
 @login_required
@@ -7484,7 +7498,7 @@ def student_result_detail(request, pk, student_pk):
     if not exam.is_published:
         messages.error(request, 'This exam result has not been published.')
         return redirect('exam_list')
-    student, result = _exam_result(request, exam, student_pk)
+    student, result, _columns, _cohort_results = _exam_result(request, exam, student_pk)
     if not result or not result['has_marks']:
         messages.error(request, 'No marks found for this student in this exam.')
         return redirect('exam_result_summary', pk=exam.pk)
@@ -7500,11 +7514,21 @@ def result_card(request, pk, student_pk):
     if not exam.is_published:
         messages.error(request, 'This exam result has not been published.')
         return redirect('exam_list')
-    student, result = _exam_result(request, exam, student_pk)
+    student, result, _columns, cohort_results = _exam_result(request, exam, student_pk)
     if not result or not result['has_marks']:
         messages.error(request, 'No marks found for this student in this exam.')
         return redirect('exam_result_summary', pk=exam.pk)
-    return render(request, 'students/result_card.html', {'exam': exam, 'result': result})
+    card_summary, cohort_results = prepare_result_card_results(
+        exam, cohort_results, group=exam.group or None,
+    )
+    return render(request, 'students/result_card.html', {
+        'exam': exam,
+        'result': result,
+        'result_card_summary': card_summary,
+        'exam_year': _published_result_year(exam),
+        'section_group_label': _result_card_section_group_label(exam),
+        'grading_scale': grade_scale_rows(),
+    })
 
 
 # ---------------- Seat Plan Views ----------------
@@ -8386,9 +8410,22 @@ def result_analysis_result_cards(request):
     exams = _analysis_exam_queryset(request)
     exam = _selected_analysis_exam(request, exams)
     results = []
+    group_choices = []
+    selected_group = ''
+    result_card_summary = None
     if exam:
-        _columns, results = build_exam_results(exam, request.GET.get('group') or None)
-        results = [row for row in results if row['has_marks']]
+        group_choices = get_exam_group_choices(exam)
+        requested_group = (request.GET.get('group') or '').strip()
+        valid_group_codes = {code for code, _label in group_choices}
+        if exam.group:
+            selected_group = exam.group
+        elif requested_group in valid_group_codes:
+            selected_group = requested_group
+        columns, cohort_results = build_exam_results(exam, selected_group or None)
+        result_card_summary, cohort_results = prepare_result_card_results(
+            exam, cohort_results, group=selected_group or None,
+        )
+        results = [row for row in cohort_results if row['has_marks']]
         results = sorted(results, key=lambda row: (
             row['student'].roll_no is None,
             row['student'].roll_no or 0,
@@ -8396,7 +8433,19 @@ def result_analysis_result_cards(request):
             row['student'].pk,
         ))
     context = _analysis_base_context(request, exams)
-    context.update({'exam': exam, 'results': results})
+    selected_group_label = dict(group_choices).get(selected_group, '')
+    context.update({
+        'exam': exam,
+        'results': results,
+        'result_card_summary': result_card_summary,
+        'exam_year': _published_result_year(exam) if exam else None,
+        'section_group_label': _result_card_section_group_label(exam, selected_group) if exam else '',
+        'grading_scale': grade_scale_rows(),
+        'group_choices': group_choices,
+        'selected_group': selected_group,
+        'selected_group_label': selected_group_label,
+        'show_group_picker': bool(exam and not exam.group and group_choices),
+    })
     return render(request, 'students/result_analysis_result_cards.html', context)
 
 
