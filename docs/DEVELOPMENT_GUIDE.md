@@ -14,7 +14,7 @@ _Last updated: 2026-09-19 · Base: `f64194a` (= `origin/main`, Merge PR #33) · 
 - **Session branch:** `arena/01a0b7f7-school-management-system` — এই session-এর সব কাজ এই branch-এই থাকবে। অন্য branch-এ switch করবেন না; Arena এই branch-কে track করে।
 - **Remote:** `https://github.com/riazdzt2025-byte/school-management-system.git` — `git fetch` / `git push origin arena/...` অনুমোদিত, কিন্তু `main`-এ direct push নয়।
 - **Working tree:** এই সেশনে `git status` clean ছিল — কোনো local overwrite, `reset --hard` বা `git clean` করা হয়নি (নির্দেশ অনুযায়ী)।
-- **PR:** পরিবর্তন থাকলে এই branch থেকে PR খুলুন; owner approval ছাড়া merge নয়।
+- **PR ও `main`-এ মার্জ:** পরিবর্তন থাকলে চলমান সেশন branch থেকে PR খুলুন (`gh pr create --base main`), লোকাল টেস্ট ও CI checks সবুজ নিশ্চিত করুন (`gh pr checks <PR>`), এবং **কাজ শেষে PR-টি `main`-এ merge করুন** (`gh pr merge <PR> --merge`)। (বিস্তারিত এজেন্ট নির্দেশনা: `AGENTS.md`)।
 - **Secrets:** `.env`, `db.sqlite3`, `media/`, `backups/`, `.restore-drill/` কখনো Git-এ commit করবেন না (`.gitignore` এ আছে)।
 
 ## 2. Local Setup
@@ -153,7 +153,7 @@ State machine: `SUBMITTED → OFFICE_APPROVED → ACCOUNT_PENDING → PAYMENT_AP
 
 ## 10. Deployment Notes
 
-- Render auto-deploys from `main`; this branch is an open PR — owner approval without merge নয়।
+- Render auto-deploys from `main`; কাজ ও টেস্ট/CI যাচাই শেষে সেশন branch থেকে PR খুলে `main`-এ merge করুন (`gh pr merge <PR> --merge`)।
 - This session (2026-09-17) ships **docs + limited test setup only** — no migration, no grading/policy change, no live deploy, no paid service।
 - Before any future deploy with migrations/destructive commands: run `backup_data` + verify with `check_backups` + `backup_smoke_test.sh` into disposable target।
 

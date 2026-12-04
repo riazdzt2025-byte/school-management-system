@@ -1,0 +1,1 @@
+কাজ ও যাচাই (সংশ্লিষ্ট লোকাল টেস্ট, `python manage.py check`, `python manage.py makemigrations --check --dry-run`, এবং JS টেস্ট) শেষ হলে চলমান সেশন branch-এ commit ও push করে `main`-এর বিপরীতে PR খোলো (`gh pr create --base main`), CI checks সবুজ নিশ্চিত করো (`gh pr checks <PR>`), এবং কাজ শেষে PR-টি `main`-এ merge করে দাও (`gh pr merge <PR> --merge`)।

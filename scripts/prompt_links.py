@@ -128,6 +128,7 @@ _repo: `{repo}` · branch: `{branch}` · এই ফাইল তৈরি কর
 | **PDF** (কভার + সূচি + ২৮টি, ৮৯ পৃষ্ঠা) | [School-Prompts-28-BN.pdf]({base_blob}/export/School-Prompts-28-BN.pdf) |
 | Word (সব একসাথে) | [School-Prompts-28-BN.docx]({base_blob}/export/School-Prompts-28-BN.docx) |
 | START-গাইড (নতুন সেশন) | [HANDOFF-START.md]({base_blob}/HANDOFF-START.md) |
+| সাধারণ কাজের শেষে `main`-এ মার্জ প্রম্পট | [MERGE_TO_MAIN_PROMPT.txt]({base_blob}/copy-paste/MERGE_TO_MAIN_PROMPT.txt) · [⬇ raw]({base_raw}/copy-paste/MERGE_TO_MAIN_PROMPT.txt) |
 | কোন প্রম্পট চলছে/শেষ (ledger) | [PROGRESS.md]({base_blob}/PROGRESS.md) |
 | ব্যবহারবিধি ও owner-সিদ্ধান্ত | [README.md]({repo_blob}/README.md) |
 
@@ -170,7 +171,7 @@ https://github.com/{repo}/archive/refs/heads/{branch}.zip
 
 ## ৬. লিংক ঠিক রাখা
 
-- এই তালিকার লিংকগুলোর branch হলো **`{branch}`**। owner PR merge করার পরে সব লিংক স্থায়ী করতে:
+- এই তালিকার লিংকগুলোর branch হলো **`{branch}`**। PR `main`-এ merge হওয়ার পরে সব লিংক স্থায়ী করতে:
   `python3 scripts/prompt_links.py --branch main`
   (তখন `docs/prompts/LINKS.md`-এ `main` লিংক বসবে, যা চিরস্থায়ী।)
 - নতুন প্রম্পট যোগ/নাম বদল হলে আবার একই কমান্ড চালালেই তালিকা হালনাগাদ হয় — হাতে লিংক এডিট করতে হয় না।

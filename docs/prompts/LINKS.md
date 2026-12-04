@@ -81,6 +81,7 @@ _repo: `riazdzt2025-byte/school-management-system` · branch: `main` · এই �
 | **PDF** (কভার + সূচি + ২৮টি, ৮৯ পৃষ্ঠা) | [School-Prompts-28-BN.pdf](https://github.com/riazdzt2025-byte/school-management-system/blob/main/docs/prompts/export/School-Prompts-28-BN.pdf) |
 | Word (সব একসাথে) | [School-Prompts-28-BN.docx](https://github.com/riazdzt2025-byte/school-management-system/blob/main/docs/prompts/export/School-Prompts-28-BN.docx) |
 | START-গাইড (নতুন সেশন) | [HANDOFF-START.md](https://github.com/riazdzt2025-byte/school-management-system/blob/main/docs/prompts/HANDOFF-START.md) |
+| সাধারণ কাজের শেষে `main`-এ মার্জ প্রম্পট | [MERGE_TO_MAIN_PROMPT.txt](https://github.com/riazdzt2025-byte/school-management-system/blob/main/docs/prompts/copy-paste/MERGE_TO_MAIN_PROMPT.txt) · [⬇ raw](https://raw.githubusercontent.com/riazdzt2025-byte/school-management-system/main/docs/prompts/copy-paste/MERGE_TO_MAIN_PROMPT.txt) |
 | কোন প্রম্পট চলছে/শেষ (ledger) | [PROGRESS.md](https://github.com/riazdzt2025-byte/school-management-system/blob/main/docs/prompts/PROGRESS.md) |
 | ব্যবহারবিধি ও owner-সিদ্ধান্ত | [README.md](https://github.com/riazdzt2025-byte/school-management-system/blob/main/docs/prompts/README.md) |
 
@@ -123,7 +124,7 @@ https://github.com/riazdzt2025-byte/school-management-system/archive/refs/heads/
 
 ## ৬. লিংক ঠিক রাখা
 
-- এই তালিকার লিংকগুলোর branch হলো **`main`**। owner PR merge করার পরে সব লিংক স্থায়ী করতে:
+- এই তালিকার লিংকগুলোর branch হলো **`main`**। PR `main`-এ merge হওয়ার পরে সব লিংক স্থায়ী করতে:
   `python3 scripts/prompt_links.py --branch main`
   (তখন `docs/prompts/LINKS.md`-এ `main` লিংক বসবে, যা চিরস্থায়ী।)
 - নতুন প্রম্পট যোগ/নাম বদল হলে আবার একই কমান্ড চালালেই তালিকা হালনাগাদ হয় — হাতে লিংক এডিট করতে হয় না।
