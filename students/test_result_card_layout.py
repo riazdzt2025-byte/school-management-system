@@ -204,6 +204,10 @@ class ResultCardLayoutTests(TestCase):
         self.assertEqual(html.count('Print User: result-card-admin'), 2)
         self.assertIn('A-B (Business Studies)', html)
         self.assertIn('Business Studies', html)
+        # Every card carries its own masthead, so base.html's generic print
+        # header is suppressed for this page only.
+        self.assertIn('.main > .print-header { display: none !important; }', html)
+        self.assertIn('show_group_picker', response.context)
         self.assertEqual(response.context['result_card_summary']['pass_rate'], 100)
         self.assertEqual(response.context['result_card_summary']['a_plus_students'], 1)
         self.assertEqual(response.context['result_card_summary']['golden_a_plus'], 1)
