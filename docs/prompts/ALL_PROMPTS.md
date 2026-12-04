@@ -1,7 +1,7 @@
 # ALL PROMPTS — ২৮টি সেশন (এক ফাইলে, ক্রমানুসারে)
 _এই ফাইলটি `docs/prompts/prompt-01…28-*.md` থেকে তৈরি; প্রতিটি prompt আলাদা ফাইল হিসেবেও আছে।_
 **ক্রম:** ০১ (সেশন ০০ যাচাই) → EX-01…EX-07 → OF-01…OF-08 → DB-01…DB-06 → AT-01…AT-02 → EM-01…EM-03 → FN-01।
-প্রতিটি prompt আলাদা করে এজেন্টকে দিন; সেশন শেষে এজেন্ট `PROGRESS.md`-এ নিজের সারি আপডেট করবে।
+প্রতিটি prompt আলাদা করে এজেন্টকে দিন; সেশন শেষে এজেন্ট `PROGRESS.md` আপডেট করে PR খুলে `main`-এ merge করবে।
 
 
 ---
@@ -29,7 +29,7 @@ _বিভাগ: প্রাথমিক · ধরন: যাচাই · ন�
 ```
 ✔ শেষ হয়েছে: প্রম্পট ০১ / ২৮ (prompt 01/28) — সেশন ০০ → <✅ সম্পন্ন / 🟡 আংশিক / ⛔ ব্লকড>
    প্রমাণ: <ফোকাসড টেস্ট> · পূর্ণ suite <n> Django + <m> Node · check <result>
-   Commit: <sha> · PR: #<n> (<state>) · ডক আপডেট: <files>
+   Commit: <sha> · PR: #<n> (MERGED) · ডক আপডেট: <files>
    পরের প্রম্পট: প্রম্পট ০২ / ২৮ (EX-01 — Import redirect ও Analysis subtab) — এক লাইনে কী বাকি
 ```
 
@@ -59,8 +59,8 @@ _বিভাগ: প্রাথমিক · ধরন: যাচাই · ন�
 
 ## ৪. সীমা ও নিয়ম (সব প্রম্পটে প্রযোজ্য)
 
-- **branch:** সব কাজ `arena/01a0b7f7-school-management-system`-এ। `main`-এ সরাসরি push নয়, অন্য কোনো branch-এ যাওয়া নয়। শেষে `git push origin arena/01a0b7f7-school-management-system`।
-- **PR:** পরিবর্তন থাকলে ওই branch থেকেই PR খুলবে (`gh pr create --base main`), কিন্তু **owner-এর অনুমোদন ছাড়া merge করবে না**। PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে।
+- **branch:** সব কাজ চলমান সেশন branch-এ করবে (অন্য কোনো branch-এ যাওয়া নয়; `main`-এ সরাসরি `git push` না করে PR-এর মাধ্যমে `main`-এ মার্জ করবে)। শেষে `git push origin <current-branch>`।
+- **PR ও `main`-এ মার্জ:** পরিবর্তন থাকলে ওই সেশন branch থেকেই PR খুলবে (`gh pr create --base main`), PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে, এবং **কাজ ও যাচাই (লোকাল টেস্ট/check ও CI) শেষ হলে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 - **SSC Registration / BoardResult:** পুনরুদ্ধার করা যাবে না (migration 0035 irreversible); `RetiredBoardFeatureTests` pass থাকবে।
 - **live/production:** production DB, live Render, credentials, S3/bucket, cron — কিছুই ছোঁয়া বা সক্রিয় করা যাবে না। কোনো password/token chat-এ চাওয়া বা লেখা যাবে না (owner নিজে Render env-এ দেবেন)।
 - **git:** `reset --hard`, `git clean`, force-push নয়। pre-existing uncommitted change স্পর্শ করা যাবে না। commit ছোট ও বর্ণনামূলক।
@@ -96,13 +96,13 @@ python manage.py test students
 - কোনো কমান্ড fail করলে লুকাবে না — root cause-সহ লিখবে এবং সেশন বন্ধ করার আগে ঠিক করার চেষ্টা করবে; না পারলে স্ট্যাটাস **🟡 আংশিক**।
 - **CI:** PR-এ `.github/workflows/tests.yml` (sqlite + postgres:16 + Node) pass হতে হবে; `gh pr checks <PR>` দিয়ে যাচাই করে ফল PROGRESS.md-এ লিখবে।
 
-## ৬. commit, push ও PR
+## ৬. commit, push, PR ও `main`-এ merge
 
 - প্রতিটি কারণের জন্য ছোট commit; message-এ session ID (যেমন `০০: <সংক্ষিপ্ত>`)।
 - `git add` করার আগে `git status` দিয়ে নিশ্চিত হবে যে `.env`/`db.sqlite3`/`media/`/`backups/` ঢুকছে না।
-- `git push origin arena/01a0b7f7-school-management-system`।
-- `gh pr create --base main --head arena/01a0b7f7-school-management-system` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
-- merge করবে না (owner অনুমোদন সাপেক্ষে)।
+- `git push origin <current-branch>`।
+- `gh pr create --base main --head <current-branch>` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
+- ডক ও `PROGRESS.md` আপডেটসহ সব লোকাল টেস্ট/check এবং PR-এর CI checks (`gh pr checks <PR>`) সবুজ হলে **কাজ শেষে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 
 ## ৭. ডক ও ট্র্যাকার আপডেট (এই সেশনের অবিচ্ছেদ্য অংশ)
 
@@ -147,7 +147,7 @@ _বিভাগ: Exam · ধরন: সংশোধন · নির্ভরত
 ```
 ✔ শেষ হয়েছে: প্রম্পট ০২ / ২৮ (prompt 02/28) — সেশন EX-01 → <✅ সম্পন্ন / 🟡 আংশিক / ⛔ ব্লকড>
    প্রমাণ: <ফোকাসড টেস্ট> · পূর্ণ suite <n> Django + <m> Node · check <result>
-   Commit: <sha> · PR: #<n> (<state>) · ডক আপডেট: <files>
+   Commit: <sha> · PR: #<n> (MERGED) · ডক আপডেট: <files>
    পরের প্রম্পট: প্রম্পট ০৩ / ২৮ (EX-02 — Result/Register roll-order) — এক লাইনে কী বাকি
 ```
 
@@ -172,12 +172,12 @@ _বিভাগ: Exam · ধরন: সংশোধন · নির্ভরত
 3. Exam flyout-এ "Analysis" nested link ব্লক যোগ করো — ৫টি existing named URL, `can_result_analysis` / perms গেট; HTML/CSS `nav-group`/`flyout` প্যাটার্ন অনুসরণ করে (নতুন JS নয়)।
 4. `exam_list` + result page গুলোতে cross-link যোগ করো (শুধু permission থাকলে)।
 5. টেস্ট যোগ করো: (i) import POST → redirect URL-এ একই exam + subject (+group), (ii) Exam flyout-এ Analysis links authorized user-এর জন্য উপস্থিত, unauthorized/anonymous-এর জন্য অনুপস্থিত, (iii) প্রতিটি Analysis URL direct hit-এ guard আগের মতোই (403/302), (iv) দুটো entry point একই named URL-এ যায়।
-6. চালাও §৫-এর কমান্ড; তারপর PR।
+6. চালাও §৫-এর কমান্ড; তারপর PR খুলে টেস্ট/CI সবুজ হলে `main`-এ merge করো।
 
 ## ৪. সীমা ও নিয়ম (সব প্রম্পটে প্রযোজ্য)
 
-- **branch:** সব কাজ `arena/01a0b7f7-school-management-system`-এ। `main`-এ সরাসরি push নয়, অন্য কোনো branch-এ যাওয়া নয়। শেষে `git push origin arena/01a0b7f7-school-management-system`।
-- **PR:** পরিবর্তন থাকলে ওই branch থেকেই PR খুলবে (`gh pr create --base main`), কিন্তু **owner-এর অনুমোদন ছাড়া merge করবে না**। PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে।
+- **branch:** সব কাজ চলমান সেশন branch-এ করবে (অন্য কোনো branch-এ যাওয়া নয়; `main`-এ সরাসরি `git push` না করে PR-এর মাধ্যমে `main`-এ মার্জ করবে)। শেষে `git push origin <current-branch>`।
+- **PR ও `main`-এ মার্জ:** পরিবর্তন থাকলে ওই সেশন branch থেকেই PR খুলবে (`gh pr create --base main`), PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে, এবং **কাজ ও যাচাই (লোকাল টেস্ট/check ও CI) শেষ হলে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 - **SSC Registration / BoardResult:** পুনরুদ্ধার করা যাবে না (migration 0035 irreversible); `RetiredBoardFeatureTests` pass থাকবে।
 - **live/production:** production DB, live Render, credentials, S3/bucket, cron — কিছুই ছোঁয়া বা সক্রিয় করা যাবে না। কোনো password/token chat-এ চাওয়া বা লেখা যাবে না (owner নিজে Render env-এ দেবেন)।
 - **git:** `reset --hard`, `git clean`, force-push নয়। pre-existing uncommitted change স্পর্শ করা যাবে না। commit ছোট ও বর্ণনামূলক।
@@ -214,13 +214,13 @@ node --test students/js/*.test.js
 - কোনো কমান্ড fail করলে লুকাবে না — root cause-সহ লিখবে এবং সেশন বন্ধ করার আগে ঠিক করার চেষ্টা করবে; না পারলে স্ট্যাটাস **🟡 আংশিক**।
 - **CI:** PR-এ `.github/workflows/tests.yml` (sqlite + postgres:16 + Node) pass হতে হবে; `gh pr checks <PR>` দিয়ে যাচাই করে ফল PROGRESS.md-এ লিখবে।
 
-## ৬. commit, push ও PR
+## ৬. commit, push, PR ও `main`-এ merge
 
 - প্রতিটি কারণের জন্য ছোট commit; message-এ session ID (যেমন `EX-01: <সংক্ষিপ্ত>`)।
 - `git add` করার আগে `git status` দিয়ে নিশ্চিত হবে যে `.env`/`db.sqlite3`/`media/`/`backups/` ঢুকছে না।
-- `git push origin arena/01a0b7f7-school-management-system`।
-- `gh pr create --base main --head arena/01a0b7f7-school-management-system` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
-- merge করবে না (owner অনুমোদন সাপেক্ষে)।
+- `git push origin <current-branch>`।
+- `gh pr create --base main --head <current-branch>` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
+- ডক ও `PROGRESS.md` আপডেটসহ সব লোকাল টেস্ট/check এবং PR-এর CI checks (`gh pr checks <PR>`) সবুজ হলে **কাজ শেষে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 
 ## ৭. ডক ও ট্র্যাকার আপডেট (এই সেশনের অবিচ্ছেদ্য অংশ)
 
@@ -265,7 +265,7 @@ _বিভাগ: Exam · ধরন: সংশোধন · নির্ভরত
 ```
 ✔ শেষ হয়েছে: প্রম্পট ০৩ / ২৮ (prompt 03/28) — সেশন EX-02 → <✅ সম্পন্ন / 🟡 আংশিক / ⛔ ব্লকড>
    প্রমাণ: <ফোকাসড টেস্ট> · পূর্ণ suite <n> Django + <m> Node · check <result>
-   Commit: <sha> · PR: #<n> (<state>) · ডক আপডেট: <files>
+   Commit: <sha> · PR: #<n> (MERGED) · ডক আপডেট: <files>
    পরের প্রম্পট: প্রম্পট ০৪ / ২৮ (EX-03 — Group-based Mark Evaluation) — এক লাইনে কী বাকি
 ```
 
@@ -294,8 +294,8 @@ _বিভাগ: Exam · ধরন: সংশোধন · নির্ভরত
 
 ## ৪. সীমা ও নিয়ম (সব প্রম্পটে প্রযোজ্য)
 
-- **branch:** সব কাজ `arena/01a0b7f7-school-management-system`-এ। `main`-এ সরাসরি push নয়, অন্য কোনো branch-এ যাওয়া নয়। শেষে `git push origin arena/01a0b7f7-school-management-system`।
-- **PR:** পরিবর্তন থাকলে ওই branch থেকেই PR খুলবে (`gh pr create --base main`), কিন্তু **owner-এর অনুমোদন ছাড়া merge করবে না**। PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে।
+- **branch:** সব কাজ চলমান সেশন branch-এ করবে (অন্য কোনো branch-এ যাওয়া নয়; `main`-এ সরাসরি `git push` না করে PR-এর মাধ্যমে `main`-এ মার্জ করবে)। শেষে `git push origin <current-branch>`।
+- **PR ও `main`-এ মার্জ:** পরিবর্তন থাকলে ওই সেশন branch থেকেই PR খুলবে (`gh pr create --base main`), PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে, এবং **কাজ ও যাচাই (লোকাল টেস্ট/check ও CI) শেষ হলে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 - **SSC Registration / BoardResult:** পুনরুদ্ধার করা যাবে না (migration 0035 irreversible); `RetiredBoardFeatureTests` pass থাকবে।
 - **live/production:** production DB, live Render, credentials, S3/bucket, cron — কিছুই ছোঁয়া বা সক্রিয় করা যাবে না। কোনো password/token chat-এ চাওয়া বা লেখা যাবে না (owner নিজে Render env-এ দেবেন)।
 - **git:** `reset --hard`, `git clean`, force-push নয়। pre-existing uncommitted change স্পর্শ করা যাবে না। commit ছোট ও বর্ণনামূলক।
@@ -332,13 +332,13 @@ node --test students/js/*.test.js
 - কোনো কমান্ড fail করলে লুকাবে না — root cause-সহ লিখবে এবং সেশন বন্ধ করার আগে ঠিক করার চেষ্টা করবে; না পারলে স্ট্যাটাস **🟡 আংশিক**।
 - **CI:** PR-এ `.github/workflows/tests.yml` (sqlite + postgres:16 + Node) pass হতে হবে; `gh pr checks <PR>` দিয়ে যাচাই করে ফল PROGRESS.md-এ লিখবে।
 
-## ৬. commit, push ও PR
+## ৬. commit, push, PR ও `main`-এ merge
 
 - প্রতিটি কারণের জন্য ছোট commit; message-এ session ID (যেমন `EX-02: <সংক্ষিপ্ত>`)।
 - `git add` করার আগে `git status` দিয়ে নিশ্চিত হবে যে `.env`/`db.sqlite3`/`media/`/`backups/` ঢুকছে না।
-- `git push origin arena/01a0b7f7-school-management-system`।
-- `gh pr create --base main --head arena/01a0b7f7-school-management-system` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
-- merge করবে না (owner অনুমোদন সাপেক্ষে)।
+- `git push origin <current-branch>`।
+- `gh pr create --base main --head <current-branch>` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
+- ডক ও `PROGRESS.md` আপডেটসহ সব লোকাল টেস্ট/check এবং PR-এর CI checks (`gh pr checks <PR>`) সবুজ হলে **কাজ শেষে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 
 ## ৭. ডক ও ট্র্যাকার আপডেট (এই সেশনের অবিচ্ছেদ্য অংশ)
 
@@ -383,7 +383,7 @@ _বিভাগ: Exam · ধরন: উন্নয়ন · নির্ভর
 ```
 ✔ শেষ হয়েছে: প্রম্পট ০৪ / ২৮ (prompt 04/28) — সেশন EX-03 → <✅ সম্পন্ন / 🟡 আংশিক / ⛔ ব্লকড>
    প্রমাণ: <ফোকাসড টেস্ট> · পূর্ণ suite <n> Django + <m> Node · check <result>
-   Commit: <sha> · PR: #<n> (<state>) · ডক আপডেট: <files>
+   Commit: <sha> · PR: #<n> (MERGED) · ডক আপডেট: <files>
    পরের প্রম্পট: প্রম্পট ০৫ / ২৮ (EX-04 — নতুন subject / Higher Math workflow) — এক লাইনে কী বাকি
 ```
 
@@ -411,12 +411,12 @@ _বিভাগ: Exam · ধরন: উন্নয়ন · নির্ভর
 4. UI: `mark_evaluation_settings` template-এ group selector + listing; Save-এ validation (parts sum, pass %, duplicate, group rule) ও স্পষ্ট error message।
 5. Marks entry: group-specific config মান্য করে per-part validation; group-mismatch subject দেখাবে না।
 6. টেস্ট: (i) group-specific override কাজ করে, (ii) খালি-group fallback, (iii) inactive subject বাদ, (iv) parts/pass validation negative case, (v) duplicate blocked, (vi) class <9-এ group লাগে না, (vii) institution scoping negative (অন্য institution-এর setting দেখা/বদলানো যায় না)।
-7. চালাও §৫; তারপর PR।
+7. চালাও §৫; তারপর PR খুলে টেস্ট/CI সবুজ হলে `main`-এ merge করো।
 
 ## ৪. সীমা ও নিয়ম (সব প্রম্পটে প্রযোজ্য)
 
-- **branch:** সব কাজ `arena/01a0b7f7-school-management-system`-এ। `main`-এ সরাসরি push নয়, অন্য কোনো branch-এ যাওয়া নয়। শেষে `git push origin arena/01a0b7f7-school-management-system`।
-- **PR:** পরিবর্তন থাকলে ওই branch থেকেই PR খুলবে (`gh pr create --base main`), কিন্তু **owner-এর অনুমোদন ছাড়া merge করবে না**। PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে।
+- **branch:** সব কাজ চলমান সেশন branch-এ করবে (অন্য কোনো branch-এ যাওয়া নয়; `main`-এ সরাসরি `git push` না করে PR-এর মাধ্যমে `main`-এ মার্জ করবে)। শেষে `git push origin <current-branch>`।
+- **PR ও `main`-এ মার্জ:** পরিবর্তন থাকলে ওই সেশন branch থেকেই PR খুলবে (`gh pr create --base main`), PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে, এবং **কাজ ও যাচাই (লোকাল টেস্ট/check ও CI) শেষ হলে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 - **SSC Registration / BoardResult:** পুনরুদ্ধার করা যাবে না (migration 0035 irreversible); `RetiredBoardFeatureTests` pass থাকবে।
 - **live/production:** production DB, live Render, credentials, S3/bucket, cron — কিছুই ছোঁয়া বা সক্রিয় করা যাবে না। কোনো password/token chat-এ চাওয়া বা লেখা যাবে না (owner নিজে Render env-এ দেবেন)।
 - **git:** `reset --hard`, `git clean`, force-push নয়। pre-existing uncommitted change স্পর্শ করা যাবে না। commit ছোট ও বর্ণনামূলক।
@@ -453,13 +453,13 @@ node --test students/js/*.test.js
 - কোনো কমান্ড fail করলে লুকাবে না — root cause-সহ লিখবে এবং সেশন বন্ধ করার আগে ঠিক করার চেষ্টা করবে; না পারলে স্ট্যাটাস **🟡 আংশিক**।
 - **CI:** PR-এ `.github/workflows/tests.yml` (sqlite + postgres:16 + Node) pass হতে হবে; `gh pr checks <PR>` দিয়ে যাচাই করে ফল PROGRESS.md-এ লিখবে।
 
-## ৬. commit, push ও PR
+## ৬. commit, push, PR ও `main`-এ merge
 
 - প্রতিটি কারণের জন্য ছোট commit; message-এ session ID (যেমন `EX-03: <সংক্ষিপ্ত>`)।
 - `git add` করার আগে `git status` দিয়ে নিশ্চিত হবে যে `.env`/`db.sqlite3`/`media/`/`backups/` ঢুকছে না।
-- `git push origin arena/01a0b7f7-school-management-system`।
-- `gh pr create --base main --head arena/01a0b7f7-school-management-system` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
-- merge করবে না (owner অনুমোদন সাপেক্ষে)।
+- `git push origin <current-branch>`।
+- `gh pr create --base main --head <current-branch>` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
+- ডক ও `PROGRESS.md` আপডেটসহ সব লোকাল টেস্ট/check এবং PR-এর CI checks (`gh pr checks <PR>`) সবুজ হলে **কাজ শেষে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 
 ## ৭. ডক ও ট্র্যাকার আপডেট (এই সেশনের অবিচ্ছেদ্য অংশ)
 
@@ -505,7 +505,7 @@ _বিভাগ: Exam · ধরন: যাচাই + উন্নয়ন · 
 ```
 ✔ শেষ হয়েছে: প্রম্পট ০৫ / ২৮ (prompt 05/28) — সেশন EX-04 → <✅ সম্পন্ন / 🟡 আংশিক / ⛔ ব্লকড>
    প্রমাণ: <ফোকাসড টেস্ট> · পূর্ণ suite <n> Django + <m> Node · check <result>
-   Commit: <sha> · PR: #<n> (<state>) · ডক আপডেট: <files>
+   Commit: <sha> · PR: #<n> (MERGED) · ডক আপডেট: <files>
    পরের প্রম্পট: প্রম্পট ০৬ / ২৮ (EX-05 — Missing marks → Absent/Fail) — এক লাইনে কী বাকি
 ```
 
@@ -532,8 +532,8 @@ _বিভাগ: Exam · ধরন: যাচাই + উন্নয়ন · 
 
 ## ৪. সীমা ও নিয়ম (সব প্রম্পটে প্রযোজ্য)
 
-- **branch:** সব কাজ `arena/01a0b7f7-school-management-system`-এ। `main`-এ সরাসরি push নয়, অন্য কোনো branch-এ যাওয়া নয়। শেষে `git push origin arena/01a0b7f7-school-management-system`।
-- **PR:** পরিবর্তন থাকলে ওই branch থেকেই PR খুলবে (`gh pr create --base main`), কিন্তু **owner-এর অনুমোদন ছাড়া merge করবে না**। PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে।
+- **branch:** সব কাজ চলমান সেশন branch-এ করবে (অন্য কোনো branch-এ যাওয়া নয়; `main`-এ সরাসরি `git push` না করে PR-এর মাধ্যমে `main`-এ মার্জ করবে)। শেষে `git push origin <current-branch>`।
+- **PR ও `main`-এ মার্জ:** পরিবর্তন থাকলে ওই সেশন branch থেকেই PR খুলবে (`gh pr create --base main`), PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে, এবং **কাজ ও যাচাই (লোকাল টেস্ট/check ও CI) শেষ হলে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 - **SSC Registration / BoardResult:** পুনরুদ্ধার করা যাবে না (migration 0035 irreversible); `RetiredBoardFeatureTests` pass থাকবে।
 - **live/production:** production DB, live Render, credentials, S3/bucket, cron — কিছুই ছোঁয়া বা সক্রিয় করা যাবে না। কোনো password/token chat-এ চাওয়া বা লেখা যাবে না (owner নিজে Render env-এ দেবেন)।
 - **git:** `reset --hard`, `git clean`, force-push নয়। pre-existing uncommitted change স্পর্শ করা যাবে না। commit ছোট ও বর্ণনামূলক।
@@ -570,13 +570,13 @@ node --test students/js/*.test.js
 - কোনো কমান্ড fail করলে লুকাবে না — root cause-সহ লিখবে এবং সেশন বন্ধ করার আগে ঠিক করার চেষ্টা করবে; না পারলে স্ট্যাটাস **🟡 আংশিক**।
 - **CI:** PR-এ `.github/workflows/tests.yml` (sqlite + postgres:16 + Node) pass হতে হবে; `gh pr checks <PR>` দিয়ে যাচাই করে ফল PROGRESS.md-এ লিখবে।
 
-## ৬. commit, push ও PR
+## ৬. commit, push, PR ও `main`-এ merge
 
 - প্রতিটি কারণের জন্য ছোট commit; message-এ session ID (যেমন `EX-04: <সংক্ষিপ্ত>`)।
 - `git add` করার আগে `git status` দিয়ে নিশ্চিত হবে যে `.env`/`db.sqlite3`/`media/`/`backups/` ঢুকছে না।
-- `git push origin arena/01a0b7f7-school-management-system`।
-- `gh pr create --base main --head arena/01a0b7f7-school-management-system` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
-- merge করবে না (owner অনুমোদন সাপেক্ষে)।
+- `git push origin <current-branch>`।
+- `gh pr create --base main --head <current-branch>` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
+- ডক ও `PROGRESS.md` আপডেটসহ সব লোকাল টেস্ট/check এবং PR-এর CI checks (`gh pr checks <PR>`) সবুজ হলে **কাজ শেষে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 
 ## ৭. ডক ও ট্র্যাকার আপডেট (এই সেশনের অবিচ্ছেদ্য অংশ)
 
@@ -622,7 +622,7 @@ _বিভাগ: Exam · ধরন: নিয়ম সংশোধন (policy)
 ```
 ✔ শেষ হয়েছে: প্রম্পট ০৬ / ২৮ (prompt 06/28) — সেশন EX-05 → <✅ সম্পন্ন / 🟡 আংশিক / ⛔ ব্লকড>
    প্রমাণ: <ফোকাসড টেস্ট> · পূর্ণ suite <n> Django + <m> Node · check <result>
-   Commit: <sha> · PR: #<n> (<state>) · ডক আপডেট: <files>
+   Commit: <sha> · PR: #<n> (MERGED) · ডক আপডেট: <files>
    পরের প্রম্পট: প্রম্পট ০৭ / ২৮ (EX-06 — GPA 4.90–5.00 → 5.00) — এক লাইনে কী বাকি
 ```
 
@@ -652,8 +652,8 @@ _বিভাগ: Exam · ধরন: নিয়ম সংশোধন (policy)
 
 ## ৪. সীমা ও নিয়ম (সব প্রম্পটে প্রযোজ্য)
 
-- **branch:** সব কাজ `arena/01a0b7f7-school-management-system`-এ। `main`-এ সরাসরি push নয়, অন্য কোনো branch-এ যাওয়া নয়। শেষে `git push origin arena/01a0b7f7-school-management-system`।
-- **PR:** পরিবর্তন থাকলে ওই branch থেকেই PR খুলবে (`gh pr create --base main`), কিন্তু **owner-এর অনুমোদন ছাড়া merge করবে না**। PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে।
+- **branch:** সব কাজ চলমান সেশন branch-এ করবে (অন্য কোনো branch-এ যাওয়া নয়; `main`-এ সরাসরি `git push` না করে PR-এর মাধ্যমে `main`-এ মার্জ করবে)। শেষে `git push origin <current-branch>`।
+- **PR ও `main`-এ মার্জ:** পরিবর্তন থাকলে ওই সেশন branch থেকেই PR খুলবে (`gh pr create --base main`), PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে, এবং **কাজ ও যাচাই (লোকাল টেস্ট/check ও CI) শেষ হলে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 - **SSC Registration / BoardResult:** পুনরুদ্ধার করা যাবে না (migration 0035 irreversible); `RetiredBoardFeatureTests` pass থাকবে।
 - **live/production:** production DB, live Render, credentials, S3/bucket, cron — কিছুই ছোঁয়া বা সক্রিয় করা যাবে না। কোনো password/token chat-এ চাওয়া বা লেখা যাবে না (owner নিজে Render env-এ দেবেন)।
 - **git:** `reset --hard`, `git clean`, force-push নয়। pre-existing uncommitted change স্পর্শ করা যাবে না। commit ছোট ও বর্ণনামূলক।
@@ -690,13 +690,13 @@ node --test students/js/*.test.js
 - কোনো কমান্ড fail করলে লুকাবে না — root cause-সহ লিখবে এবং সেশন বন্ধ করার আগে ঠিক করার চেষ্টা করবে; না পারলে স্ট্যাটাস **🟡 আংশিক**।
 - **CI:** PR-এ `.github/workflows/tests.yml` (sqlite + postgres:16 + Node) pass হতে হবে; `gh pr checks <PR>` দিয়ে যাচাই করে ফল PROGRESS.md-এ লিখবে।
 
-## ৬. commit, push ও PR
+## ৬. commit, push, PR ও `main`-এ merge
 
 - প্রতিটি কারণের জন্য ছোট commit; message-এ session ID (যেমন `EX-05: <সংক্ষিপ্ত>`)।
 - `git add` করার আগে `git status` দিয়ে নিশ্চিত হবে যে `.env`/`db.sqlite3`/`media/`/`backups/` ঢুকছে না।
-- `git push origin arena/01a0b7f7-school-management-system`।
-- `gh pr create --base main --head arena/01a0b7f7-school-management-system` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
-- merge করবে না (owner অনুমোদন সাপেক্ষে)।
+- `git push origin <current-branch>`।
+- `gh pr create --base main --head <current-branch>` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
+- ডক ও `PROGRESS.md` আপডেটসহ সব লোকাল টেস্ট/check এবং PR-এর CI checks (`gh pr checks <PR>`) সবুজ হলে **কাজ শেষে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 
 ## ৭. ডক ও ট্র্যাকার আপডেট (এই সেশনের অবিচ্ছেদ্য অংশ)
 
@@ -742,7 +742,7 @@ _বিভাগ: Exam · ধরন: নতুন নিয়ম · নির�
 ```
 ✔ শেষ হয়েছে: প্রম্পট ০৭ / ২৮ (prompt 07/28) — সেশন EX-06 → <✅ সম্পন্ন / 🟡 আংশিক / ⛔ ব্লকড>
    প্রমাণ: <ফোকাসড টেস্ট> · পূর্ণ suite <n> Django + <m> Node · check <result>
-   Commit: <sha> · PR: #<n> (<state>) · ডক আপডেট: <files>
+   Commit: <sha> · PR: #<n> (MERGED) · ডক আপডেট: <files>
    পরের প্রম্পট: প্রম্পট ০৮ / ২৮ (EX-07 — Ctrl/Cmd+Click correction) — এক লাইনে কী বাকি
 ```
 
@@ -771,8 +771,8 @@ _বিভাগ: Exam · ধরন: নতুন নিয়ম · নির�
 
 ## ৪. সীমা ও নিয়ম (সব প্রম্পটে প্রযোজ্য)
 
-- **branch:** সব কাজ `arena/01a0b7f7-school-management-system`-এ। `main`-এ সরাসরি push নয়, অন্য কোনো branch-এ যাওয়া নয়। শেষে `git push origin arena/01a0b7f7-school-management-system`।
-- **PR:** পরিবর্তন থাকলে ওই branch থেকেই PR খুলবে (`gh pr create --base main`), কিন্তু **owner-এর অনুমোদন ছাড়া merge করবে না**। PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে।
+- **branch:** সব কাজ চলমান সেশন branch-এ করবে (অন্য কোনো branch-এ যাওয়া নয়; `main`-এ সরাসরি `git push` না করে PR-এর মাধ্যমে `main`-এ মার্জ করবে)। শেষে `git push origin <current-branch>`।
+- **PR ও `main`-এ মার্জ:** পরিবর্তন থাকলে ওই সেশন branch থেকেই PR খুলবে (`gh pr create --base main`), PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে, এবং **কাজ ও যাচাই (লোকাল টেস্ট/check ও CI) শেষ হলে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 - **SSC Registration / BoardResult:** পুনরুদ্ধার করা যাবে না (migration 0035 irreversible); `RetiredBoardFeatureTests` pass থাকবে।
 - **live/production:** production DB, live Render, credentials, S3/bucket, cron — কিছুই ছোঁয়া বা সক্রিয় করা যাবে না। কোনো password/token chat-এ চাওয়া বা লেখা যাবে না (owner নিজে Render env-এ দেবেন)।
 - **git:** `reset --hard`, `git clean`, force-push নয়। pre-existing uncommitted change স্পর্শ করা যাবে না। commit ছোট ও বর্ণনামূলক।
@@ -809,13 +809,13 @@ node --test students/js/*.test.js
 - কোনো কমান্ড fail করলে লুকাবে না — root cause-সহ লিখবে এবং সেশন বন্ধ করার আগে ঠিক করার চেষ্টা করবে; না পারলে স্ট্যাটাস **🟡 আংশিক**।
 - **CI:** PR-এ `.github/workflows/tests.yml` (sqlite + postgres:16 + Node) pass হতে হবে; `gh pr checks <PR>` দিয়ে যাচাই করে ফল PROGRESS.md-এ লিখবে।
 
-## ৬. commit, push ও PR
+## ৬. commit, push, PR ও `main`-এ merge
 
 - প্রতিটি কারণের জন্য ছোট commit; message-এ session ID (যেমন `EX-06: <সংক্ষিপ্ত>`)।
 - `git add` করার আগে `git status` দিয়ে নিশ্চিত হবে যে `.env`/`db.sqlite3`/`media/`/`backups/` ঢুকছে না।
-- `git push origin arena/01a0b7f7-school-management-system`।
-- `gh pr create --base main --head arena/01a0b7f7-school-management-system` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
-- merge করবে না (owner অনুমোদন সাপেক্ষে)।
+- `git push origin <current-branch>`।
+- `gh pr create --base main --head <current-branch>` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
+- ডক ও `PROGRESS.md` আপডেটসহ সব লোকাল টেস্ট/check এবং PR-এর CI checks (`gh pr checks <PR>`) সবুজ হলে **কাজ শেষে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 
 ## ৭. ডক ও ট্র্যাকার আপডেট (এই সেশনের অবিচ্ছেদ্য অংশ)
 
@@ -861,7 +861,7 @@ _বিভাগ: Exam · ধরন: নতুন সুবিধা · নি�
 ```
 ✔ শেষ হয়েছে: প্রম্পট ০৮ / ২৮ (prompt 08/28) — সেশন EX-07 → <✅ সম্পন্ন / 🟡 আংশিক / ⛔ ব্লকড>
    প্রমাণ: <ফোকাসড টেস্ট> · পূর্ণ suite <n> Django + <m> Node · check <result>
-   Commit: <sha> · PR: #<n> (<state>) · ডক আপডেট: <files>
+   Commit: <sha> · PR: #<n> (MERGED) · ডক আপডেট: <files>
    পরের প্রম্পট: প্রম্পট ০৯ / ২৮ (OF-01 — একটি Guardian Contact) — এক লাইনে কী বাকি
 ```
 
@@ -891,8 +891,8 @@ _বিভাগ: Exam · ধরন: নতুন সুবিধা · নি�
 
 ## ৪. সীমা ও নিয়ম (সব প্রম্পটে প্রযোজ্য)
 
-- **branch:** সব কাজ `arena/01a0b7f7-school-management-system`-এ। `main`-এ সরাসরি push নয়, অন্য কোনো branch-এ যাওয়া নয়। শেষে `git push origin arena/01a0b7f7-school-management-system`।
-- **PR:** পরিবর্তন থাকলে ওই branch থেকেই PR খুলবে (`gh pr create --base main`), কিন্তু **owner-এর অনুমোদন ছাড়া merge করবে না**। PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে।
+- **branch:** সব কাজ চলমান সেশন branch-এ করবে (অন্য কোনো branch-এ যাওয়া নয়; `main`-এ সরাসরি `git push` না করে PR-এর মাধ্যমে `main`-এ মার্জ করবে)। শেষে `git push origin <current-branch>`।
+- **PR ও `main`-এ মার্জ:** পরিবর্তন থাকলে ওই সেশন branch থেকেই PR খুলবে (`gh pr create --base main`), PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে, এবং **কাজ ও যাচাই (লোকাল টেস্ট/check ও CI) শেষ হলে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 - **SSC Registration / BoardResult:** পুনরুদ্ধার করা যাবে না (migration 0035 irreversible); `RetiredBoardFeatureTests` pass থাকবে।
 - **live/production:** production DB, live Render, credentials, S3/bucket, cron — কিছুই ছোঁয়া বা সক্রিয় করা যাবে না। কোনো password/token chat-এ চাওয়া বা লেখা যাবে না (owner নিজে Render env-এ দেবেন)।
 - **git:** `reset --hard`, `git clean`, force-push নয়। pre-existing uncommitted change স্পর্শ করা যাবে না। commit ছোট ও বর্ণনামূলক।
@@ -929,13 +929,13 @@ python manage.py test students
 - কোনো কমান্ড fail করলে লুকাবে না — root cause-সহ লিখবে এবং সেশন বন্ধ করার আগে ঠিক করার চেষ্টা করবে; না পারলে স্ট্যাটাস **🟡 আংশিক**।
 - **CI:** PR-এ `.github/workflows/tests.yml` (sqlite + postgres:16 + Node) pass হতে হবে; `gh pr checks <PR>` দিয়ে যাচাই করে ফল PROGRESS.md-এ লিখবে।
 
-## ৬. commit, push ও PR
+## ৬. commit, push, PR ও `main`-এ merge
 
 - প্রতিটি কারণের জন্য ছোট commit; message-এ session ID (যেমন `EX-07: <সংক্ষিপ্ত>`)।
 - `git add` করার আগে `git status` দিয়ে নিশ্চিত হবে যে `.env`/`db.sqlite3`/`media/`/`backups/` ঢুকছে না।
-- `git push origin arena/01a0b7f7-school-management-system`।
-- `gh pr create --base main --head arena/01a0b7f7-school-management-system` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
-- merge করবে না (owner অনুমোদন সাপেক্ষে)।
+- `git push origin <current-branch>`।
+- `gh pr create --base main --head <current-branch>` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
+- ডক ও `PROGRESS.md` আপডেটসহ সব লোকাল টেস্ট/check এবং PR-এর CI checks (`gh pr checks <PR>`) সবুজ হলে **কাজ শেষে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 
 ## ৭. ডক ও ট্র্যাকার আপডেট (এই সেশনের অবিচ্ছেদ্য অংশ)
 
@@ -981,7 +981,7 @@ _বিভাগ: Office · ধরন: সংশোধন · নির্ভর�
 ```
 ✔ শেষ হয়েছে: প্রম্পট ০৯ / ২৮ (prompt 09/28) — সেশন OF-01 → <✅ সম্পন্ন / 🟡 আংশিক / ⛔ ব্লকড>
    প্রমাণ: <ফোকাসড টেস্ট> · পূর্ণ suite <n> Django + <m> Node · check <result>
-   Commit: <sha> · PR: #<n> (<state>) · ডক আপডেট: <files>
+   Commit: <sha> · PR: #<n> (MERGED) · ডক আপডেট: <files>
    পরের প্রম্পট: প্রম্পট ১০ / ২৮ (OF-02 — সর্বোচ্চ ১০০-র pagination) — এক লাইনে কী বাকি
 ```
 
@@ -1009,8 +1009,8 @@ _বিভাগ: Office · ধরন: সংশোধন · নির্ভর�
 
 ## ৪. সীমা ও নিয়ম (সব প্রম্পটে প্রযোজ্য)
 
-- **branch:** সব কাজ `arena/01a0b7f7-school-management-system`-এ। `main`-এ সরাসরি push নয়, অন্য কোনো branch-এ যাওয়া নয়। শেষে `git push origin arena/01a0b7f7-school-management-system`।
-- **PR:** পরিবর্তন থাকলে ওই branch থেকেই PR খুলবে (`gh pr create --base main`), কিন্তু **owner-এর অনুমোদন ছাড়া merge করবে না**। PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে।
+- **branch:** সব কাজ চলমান সেশন branch-এ করবে (অন্য কোনো branch-এ যাওয়া নয়; `main`-এ সরাসরি `git push` না করে PR-এর মাধ্যমে `main`-এ মার্জ করবে)। শেষে `git push origin <current-branch>`।
+- **PR ও `main`-এ মার্জ:** পরিবর্তন থাকলে ওই সেশন branch থেকেই PR খুলবে (`gh pr create --base main`), PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে, এবং **কাজ ও যাচাই (লোকাল টেস্ট/check ও CI) শেষ হলে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 - **SSC Registration / BoardResult:** পুনরুদ্ধার করা যাবে না (migration 0035 irreversible); `RetiredBoardFeatureTests` pass থাকবে।
 - **live/production:** production DB, live Render, credentials, S3/bucket, cron — কিছুই ছোঁয়া বা সক্রিয় করা যাবে না। কোনো password/token chat-এ চাওয়া বা লেখা যাবে না (owner নিজে Render env-এ দেবেন)।
 - **git:** `reset --hard`, `git clean`, force-push নয়। pre-existing uncommitted change স্পর্শ করা যাবে না। commit ছোট ও বর্ণনামূলক।
@@ -1047,13 +1047,13 @@ node --test students/js/*.test.js
 - কোনো কমান্ড fail করলে লুকাবে না — root cause-সহ লিখবে এবং সেশন বন্ধ করার আগে ঠিক করার চেষ্টা করবে; না পারলে স্ট্যাটাস **🟡 আংশিক**।
 - **CI:** PR-এ `.github/workflows/tests.yml` (sqlite + postgres:16 + Node) pass হতে হবে; `gh pr checks <PR>` দিয়ে যাচাই করে ফল PROGRESS.md-এ লিখবে।
 
-## ৬. commit, push ও PR
+## ৬. commit, push, PR ও `main`-এ merge
 
 - প্রতিটি কারণের জন্য ছোট commit; message-এ session ID (যেমন `OF-01: <সংক্ষিপ্ত>`)।
 - `git add` করার আগে `git status` দিয়ে নিশ্চিত হবে যে `.env`/`db.sqlite3`/`media/`/`backups/` ঢুকছে না।
-- `git push origin arena/01a0b7f7-school-management-system`।
-- `gh pr create --base main --head arena/01a0b7f7-school-management-system` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
-- merge করবে না (owner অনুমোদন সাপেক্ষে)।
+- `git push origin <current-branch>`।
+- `gh pr create --base main --head <current-branch>` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
+- ডক ও `PROGRESS.md` আপডেটসহ সব লোকাল টেস্ট/check এবং PR-এর CI checks (`gh pr checks <PR>`) সবুজ হলে **কাজ শেষে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 
 ## ৭. ডক ও ট্র্যাকার আপডেট (এই সেশনের অবিচ্ছেদ্য অংশ)
 
@@ -1098,7 +1098,7 @@ _বিভাগ: Office · ধরন: সংশোধন · নির্ভর�
 ```
 ✔ শেষ হয়েছে: প্রম্পট ১০ / ২৮ (prompt 10/28) — সেশন OF-02 → <✅ সম্পন্ন / 🟡 আংশিক / ⛔ ব্লকড>
    প্রমাণ: <ফোকাসড টেস্ট> · পূর্ণ suite <n> Django + <m> Node · check <result>
-   Commit: <sha> · PR: #<n> (<state>) · ডক আপডেট: <files>
+   Commit: <sha> · PR: #<n> (MERGED) · ডক আপডেট: <files>
    পরের প্রম্পট: প্রম্পট ১১ / ২৮ (OF-03 — Subject Assignment Office subtab) — এক লাইনে কী বাকি
 ```
 
@@ -1125,8 +1125,8 @@ _বিভাগ: Office · ধরন: সংশোধন · নির্ভর�
 
 ## ৪. সীমা ও নিয়ম (সব প্রম্পটে প্রযোজ্য)
 
-- **branch:** সব কাজ `arena/01a0b7f7-school-management-system`-এ। `main`-এ সরাসরি push নয়, অন্য কোনো branch-এ যাওয়া নয়। শেষে `git push origin arena/01a0b7f7-school-management-system`।
-- **PR:** পরিবর্তন থাকলে ওই branch থেকেই PR খুলবে (`gh pr create --base main`), কিন্তু **owner-এর অনুমোদন ছাড়া merge করবে না**। PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে।
+- **branch:** সব কাজ চলমান সেশন branch-এ করবে (অন্য কোনো branch-এ যাওয়া নয়; `main`-এ সরাসরি `git push` না করে PR-এর মাধ্যমে `main`-এ মার্জ করবে)। শেষে `git push origin <current-branch>`।
+- **PR ও `main`-এ মার্জ:** পরিবর্তন থাকলে ওই সেশন branch থেকেই PR খুলবে (`gh pr create --base main`), PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে, এবং **কাজ ও যাচাই (লোকাল টেস্ট/check ও CI) শেষ হলে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 - **SSC Registration / BoardResult:** পুনরুদ্ধার করা যাবে না (migration 0035 irreversible); `RetiredBoardFeatureTests` pass থাকবে।
 - **live/production:** production DB, live Render, credentials, S3/bucket, cron — কিছুই ছোঁয়া বা সক্রিয় করা যাবে না। কোনো password/token chat-এ চাওয়া বা লেখা যাবে না (owner নিজে Render env-এ দেবেন)।
 - **git:** `reset --hard`, `git clean`, force-push নয়। pre-existing uncommitted change স্পর্শ করা যাবে না। commit ছোট ও বর্ণনামূলক।
@@ -1163,13 +1163,13 @@ node --test students/js/*.test.js
 - কোনো কমান্ড fail করলে লুকাবে না — root cause-সহ লিখবে এবং সেশন বন্ধ করার আগে ঠিক করার চেষ্টা করবে; না পারলে স্ট্যাটাস **🟡 আংশিক**।
 - **CI:** PR-এ `.github/workflows/tests.yml` (sqlite + postgres:16 + Node) pass হতে হবে; `gh pr checks <PR>` দিয়ে যাচাই করে ফল PROGRESS.md-এ লিখবে।
 
-## ৬. commit, push ও PR
+## ৬. commit, push, PR ও `main`-এ merge
 
 - প্রতিটি কারণের জন্য ছোট commit; message-এ session ID (যেমন `OF-02: <সংক্ষিপ্ত>`)।
 - `git add` করার আগে `git status` দিয়ে নিশ্চিত হবে যে `.env`/`db.sqlite3`/`media/`/`backups/` ঢুকছে না।
-- `git push origin arena/01a0b7f7-school-management-system`।
-- `gh pr create --base main --head arena/01a0b7f7-school-management-system` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
-- merge করবে না (owner অনুমোদন সাপেক্ষে)।
+- `git push origin <current-branch>`।
+- `gh pr create --base main --head <current-branch>` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
+- ডক ও `PROGRESS.md` আপডেটসহ সব লোকাল টেস্ট/check এবং PR-এর CI checks (`gh pr checks <PR>`) সবুজ হলে **কাজ শেষে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 
 ## ৭. ডক ও ট্র্যাকার আপডেট (এই সেশনের অবিচ্ছেদ্য অংশ)
 
@@ -1214,7 +1214,7 @@ _বিভাগ: Office · ধরন: সংশোধন · নির্ভর�
 ```
 ✔ শেষ হয়েছে: প্রম্পট ১১ / ২৮ (prompt 11/28) — সেশন OF-03 → <✅ সম্পন্ন / 🟡 আংশিক / ⛔ ব্লকড>
    প্রমাণ: <ফোকাসড টেস্ট> · পূর্ণ suite <n> Django + <m> Node · check <result>
-   Commit: <sha> · PR: #<n> (<state>) · ডক আপডেট: <files>
+   Commit: <sha> · PR: #<n> (MERGED) · ডক আপডেট: <files>
    পরের প্রম্পট: প্রম্পট ১২ / ২৮ (OF-04 — Admission reports) — এক লাইনে কী বাকি
 ```
 
@@ -1241,8 +1241,8 @@ _বিভাগ: Office · ধরন: সংশোধন · নির্ভর�
 
 ## ৪. সীমা ও নিয়ম (সব প্রম্পটে প্রযোজ্য)
 
-- **branch:** সব কাজ `arena/01a0b7f7-school-management-system`-এ। `main`-এ সরাসরি push নয়, অন্য কোনো branch-এ যাওয়া নয়। শেষে `git push origin arena/01a0b7f7-school-management-system`।
-- **PR:** পরিবর্তন থাকলে ওই branch থেকেই PR খুলবে (`gh pr create --base main`), কিন্তু **owner-এর অনুমোদন ছাড়া merge করবে না**। PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে।
+- **branch:** সব কাজ চলমান সেশন branch-এ করবে (অন্য কোনো branch-এ যাওয়া নয়; `main`-এ সরাসরি `git push` না করে PR-এর মাধ্যমে `main`-এ মার্জ করবে)। শেষে `git push origin <current-branch>`।
+- **PR ও `main`-এ মার্জ:** পরিবর্তন থাকলে ওই সেশন branch থেকেই PR খুলবে (`gh pr create --base main`), PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে, এবং **কাজ ও যাচাই (লোকাল টেস্ট/check ও CI) শেষ হলে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 - **SSC Registration / BoardResult:** পুনরুদ্ধার করা যাবে না (migration 0035 irreversible); `RetiredBoardFeatureTests` pass থাকবে।
 - **live/production:** production DB, live Render, credentials, S3/bucket, cron — কিছুই ছোঁয়া বা সক্রিয় করা যাবে না। কোনো password/token chat-এ চাওয়া বা লেখা যাবে না (owner নিজে Render env-এ দেবেন)।
 - **git:** `reset --hard`, `git clean`, force-push নয়। pre-existing uncommitted change স্পর্শ করা যাবে না। commit ছোট ও বর্ণনামূলক।
@@ -1279,13 +1279,13 @@ node --test students/js/*.test.js
 - কোনো কমান্ড fail করলে লুকাবে না — root cause-সহ লিখবে এবং সেশন বন্ধ করার আগে ঠিক করার চেষ্টা করবে; না পারলে স্ট্যাটাস **🟡 আংশিক**।
 - **CI:** PR-এ `.github/workflows/tests.yml` (sqlite + postgres:16 + Node) pass হতে হবে; `gh pr checks <PR>` দিয়ে যাচাই করে ফল PROGRESS.md-এ লিখবে।
 
-## ৬. commit, push ও PR
+## ৬. commit, push, PR ও `main`-এ merge
 
 - প্রতিটি কারণের জন্য ছোট commit; message-এ session ID (যেমন `OF-03: <সংক্ষিপ্ত>`)।
 - `git add` করার আগে `git status` দিয়ে নিশ্চিত হবে যে `.env`/`db.sqlite3`/`media/`/`backups/` ঢুকছে না।
-- `git push origin arena/01a0b7f7-school-management-system`।
-- `gh pr create --base main --head arena/01a0b7f7-school-management-system` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
-- merge করবে না (owner অনুমোদন সাপেক্ষে)।
+- `git push origin <current-branch>`।
+- `gh pr create --base main --head <current-branch>` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
+- ডক ও `PROGRESS.md` আপডেটসহ সব লোকাল টেস্ট/check এবং PR-এর CI checks (`gh pr checks <PR>`) সবুজ হলে **কাজ শেষে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 
 ## ৭. ডক ও ট্র্যাকার আপডেট (এই সেশনের অবিচ্ছেদ্য অংশ)
 
@@ -1330,7 +1330,7 @@ _বিভাগ: Office · ধরন: উন্নয়ন · নির্ভ�
 ```
 ✔ শেষ হয়েছে: প্রম্পট ১২ / ২৮ (prompt 12/28) — সেশন OF-04 → <✅ সম্পন্ন / 🟡 আংশিক / ⛔ ব্লকড>
    প্রমাণ: <ফোকাসড টেস্ট> · পূর্ণ suite <n> Django + <m> Node · check <result>
-   Commit: <sha> · PR: #<n> (<state>) · ডক আপডেট: <files>
+   Commit: <sha> · PR: #<n> (MERGED) · ডক আপডেট: <files>
    পরের প্রম্পট: প্রম্পট ১৩ / ২৮ (OF-05 — Student photos) — এক লাইনে কী বাকি
 ```
 
@@ -1359,8 +1359,8 @@ _বিভাগ: Office · ধরন: উন্নয়ন · নির্ভ�
 
 ## ৪. সীমা ও নিয়ম (সব প্রম্পটে প্রযোজ্য)
 
-- **branch:** সব কাজ `arena/01a0b7f7-school-management-system`-এ। `main`-এ সরাসরি push নয়, অন্য কোনো branch-এ যাওয়া নয়। শেষে `git push origin arena/01a0b7f7-school-management-system`।
-- **PR:** পরিবর্তন থাকলে ওই branch থেকেই PR খুলবে (`gh pr create --base main`), কিন্তু **owner-এর অনুমোদন ছাড়া merge করবে না**। PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে।
+- **branch:** সব কাজ চলমান সেশন branch-এ করবে (অন্য কোনো branch-এ যাওয়া নয়; `main`-এ সরাসরি `git push` না করে PR-এর মাধ্যমে `main`-এ মার্জ করবে)। শেষে `git push origin <current-branch>`।
+- **PR ও `main`-এ মার্জ:** পরিবর্তন থাকলে ওই সেশন branch থেকেই PR খুলবে (`gh pr create --base main`), PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে, এবং **কাজ ও যাচাই (লোকাল টেস্ট/check ও CI) শেষ হলে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 - **SSC Registration / BoardResult:** পুনরুদ্ধার করা যাবে না (migration 0035 irreversible); `RetiredBoardFeatureTests` pass থাকবে।
 - **live/production:** production DB, live Render, credentials, S3/bucket, cron — কিছুই ছোঁয়া বা সক্রিয় করা যাবে না। কোনো password/token chat-এ চাওয়া বা লেখা যাবে না (owner নিজে Render env-এ দেবেন)।
 - **git:** `reset --hard`, `git clean`, force-push নয়। pre-existing uncommitted change স্পর্শ করা যাবে না। commit ছোট ও বর্ণনামূলক।
@@ -1397,13 +1397,13 @@ node --test students/js/*.test.js
 - কোনো কমান্ড fail করলে লুকাবে না — root cause-সহ লিখবে এবং সেশন বন্ধ করার আগে ঠিক করার চেষ্টা করবে; না পারলে স্ট্যাটাস **🟡 আংশিক**।
 - **CI:** PR-এ `.github/workflows/tests.yml` (sqlite + postgres:16 + Node) pass হতে হবে; `gh pr checks <PR>` দিয়ে যাচাই করে ফল PROGRESS.md-এ লিখবে।
 
-## ৬. commit, push ও PR
+## ৬. commit, push, PR ও `main`-এ merge
 
 - প্রতিটি কারণের জন্য ছোট commit; message-এ session ID (যেমন `OF-04: <সংক্ষিপ্ত>`)।
 - `git add` করার আগে `git status` দিয়ে নিশ্চিত হবে যে `.env`/`db.sqlite3`/`media/`/`backups/` ঢুকছে না।
-- `git push origin arena/01a0b7f7-school-management-system`।
-- `gh pr create --base main --head arena/01a0b7f7-school-management-system` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
-- merge করবে না (owner অনুমোদন সাপেক্ষে)।
+- `git push origin <current-branch>`।
+- `gh pr create --base main --head <current-branch>` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
+- ডক ও `PROGRESS.md` আপডেটসহ সব লোকাল টেস্ট/check এবং PR-এর CI checks (`gh pr checks <PR>`) সবুজ হলে **কাজ শেষে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 
 ## ৭. ডক ও ট্র্যাকার আপডেট (এই সেশনের অবিচ্ছেদ্য অংশ)
 
@@ -1449,37 +1449,38 @@ _বিভাগ: Office · ধরন: যাচাই + উন্নয়ন �
 ```
 ✔ শেষ হয়েছে: প্রম্পট ১৩ / ২৮ (prompt 13/28) — সেশন OF-05 → <✅ সম্পন্ন / 🟡 আংশিক / ⛔ ব্লকড>
    প্রমাণ: <ফোকাসড টেস্ট> · পূর্ণ suite <n> Django + <m> Node · check <result>
-   Commit: <sha> · PR: #<n> (<state>) · ডক আপডেট: <files>
+   Commit: <sha> · PR: #<n> (MERGED) · ডক আপডেট: <files>
    পরের প্রম্পট: প্রম্পট ১৪ / ২৮ (OF-06 — Public success page ও progress) — এক লাইনে কী বাকি
 ```
 
 ## ১. প্রেক্ষাপট (এই checkout-এ যাচাই করা অবস্থা)
 
-- `Student.photo` = `ImageField(upload_to='student_photos/', blank=True, null=True)` (`students/models.py` ~L252); form-এ `clean_photo`: ২MB সীমা, image type, extension চেক; upload widget `accept="image/*"`।
-- Storage: default `MEDIA_ROOT` filesystem; `USE_S3=True` হলে `storages.backends.s3.S3Storage`; checks `E011`/`W010` (`students/checks.py`); management command `copy_media_to_storage`; টেস্ট `students/test_upload_security.py` (৩৩?) ও `test_media_storage.py` (৩৩ দাবি)।
-- Gap (grep করে দেখা): student list template-এ photo দেখানো হয় না; `AdmissionApplication`-এ **কোনো photo field নেই** → admission form-এ ছবি নেওয়া যায় না, enrolment-পরবর্তী ছবি manually।
-- Media cleanup: archive purge-এ photo ফাইল মুছে যায় কি না — যাচাই করা প্রয়োজন (data protection)।
+- `Student.photo` optional `ImageField`; form/admin-এ upload চলে। নতুন upload-এর জন্য agreed policy: max 2 MiB, 300×300–4096×4096 inclusive, JPG/JPEG/PNG/GIF।
+- New uploads `student_photos/<UUID>.<ext>` opaque storage key পায়; existing media keys migrate/backfill হয় না। Storage filesystem অথবা configured `USE_S3` `Storage` API দিয়ে চলে; private S3 signed URLs default।
+- Student add/edit form upload/preview/clear; admission forms-এ **কোনো photo field হবে না**।
+- Active/archived list + student detail + ID/result-card/print surfaces photo/fallback দেখায়। List rendering-এর N+1 query regression test আছে।
+- Archive/TC student row থাকাকালীন retention; per-student clear, institution-scoped active/archived bulk clear, hard-purge-এ post-commit storage deletion। Remote delete failure retry queue নেই—review/merge gate হিসেবে report-এ লিখতে হবে।
 
-## ২. এই সেশনের চাহিদা
+## ২. Owner-এর acceptance scope (সিদ্ধান্ত নেওয়া হয়েছে)
 
-- (ক) Upload path যাচাই: add/edit student-এ ছবি দেওয়া/বদলানো/মুছে ফেলা; size/type/extension validation; ফাইলের নাম নিরাপদ (path traversal/unicode ঝুঁকি); S3 মোডে সংরক্ষণ ও PATH; permission/scoping অপরিবর্তিত।
-- (খ) Display: student list-এ thumbnail (fallback avatar সহ), student detail-এ বড় ছবি, id card/result card/print-এ ছবি; server-rendered (নতুন JS library নয়)।
-- (গ) Admission → Student continuity: public/internal admission form-এ optional photo যোগ করা হবে কি না — owner-সিদ্ধান্ত; সমর্থন করলে size/type validation ও rate-limit প্রভাব যাচাই + enrolment-এ transfer + টেস্ট।
-- (ঘ) Data protection: purge/delete-এ ফাইল মুছে ফেলা বা retention নীতি; media backup-এ ছবি পড়ে কি না নিশ্চিত করা।
+- (ক) Upload/replace/clear secure; max 2 MiB, dimensions inclusive 300×300–4096×4096, existing formats unchanged; filenames opaque/path-safe; filesystem + S3-compatible `Storage` behavior test; permission/isolation unchanged।
+- (খ) Student list thumbnail + accessible fallback; detail portrait; ID card, single/class result card ও print/result detail-এ photo; query-count regression।
+- (গ) Admission form-এ ছবি নেওয়া **স্পষ্টভাবে out of scope** — public/internal কোনোটিতে নয়; admission photo migration/transfer হবে না।
+- (ঘ) Photo archive/TC-তে থাকবে; per-student clear + institution-scoped bulk cleanup (active ও archived); hard purge-এ stored photo delete; lifecycle, permission/isolation regression tests।
 
-## ৩. যা করতে হবে (ক্রমে)
+## ৩. বাস্তবায়ন ও যাচাইয়ের ক্রম
 
-1. বর্তমান upload/list/detail/render paths টেস্ট দিয়ে যাচাই করো; `test_upload_security.py`-এ বিদ্যমান কেসগুলো কী cover করে তা লেখো।
-2. Thumbnail rendering যোগ করো (template + CSS; `object-fit`, lazy loading), fallback avatar; দ্রুত query (N+1 নয়) টেস্ট।
-3. Id card/result card-এ ছবি ঠিকভাবে বসে ও print-এ দেখায় — টেস্ট (rendered HTML-এ img path)।
-4. Purge flow-এ ফাইল মুছে ফেলার নিয়ম যোগ করো (thumbnail/cache সহ) — টেস্ট।
-5. Admission photo (owner চাইলে): form field + validation + enrolment transfer + টেস্ট; না চাইলে ডকে কারণ লিখো।
-6. §৫ চালাও; media storage দুটো মোডে (filesystem + `USE_S3` env, bucket ছাড়া dummy config) টেস্ট।
+1. Baseline upload/storage/isolation tests চালিয়ে বর্তমান behavior নথিবদ্ধ করো।
+2. Model validator + opaque UUID upload path যোগ করো; form/admin path, size, extension, image content ও dimension limits টেস্ট করো।
+3. Replace/clear/hard-purge storage cleanup post-commit schedule করো; archive/TC save-এ ফাইল retain প্রমাণ করো।
+4. List/detail/ID/single-result/class-result/print display + fallback; bulk cleanup active ও archived list-এ; institution-scope/permission/audit tests।
+5. Local filesystem ও dummy S3 storage/key/signing behavior পরীক্ষা; live bucket কখনো নয়।
+6. §৫-এর focused/full suites, `check`, `makemigrations --check`, Node চালাও; unverified CI/browser/live অংশ আলাদা করে report করো।
 
 ## ৪. সীমা ও নিয়ম (সব প্রম্পটে প্রযোজ্য)
 
-- **branch:** সব কাজ `arena/01a0b7f7-school-management-system`-এ। `main`-এ সরাসরি push নয়, অন্য কোনো branch-এ যাওয়া নয়। শেষে `git push origin arena/01a0b7f7-school-management-system`।
-- **PR:** পরিবর্তন থাকলে ওই branch থেকেই PR খুলবে (`gh pr create --base main`), কিন্তু **owner-এর অনুমোদন ছাড়া merge করবে না**। PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে।
+- **branch:** সব কাজ চলমান সেশন branch-এ করবে (অন্য কোনো branch-এ যাওয়া নয়; `main`-এ সরাসরি `git push` না করে PR-এর মাধ্যমে `main`-এ মার্জ করবে)। শেষে `git push origin <current-branch>`।
+- **PR ও `main`-এ মার্জ:** পরিবর্তন থাকলে ওই সেশন branch থেকেই PR খুলবে (`gh pr create --base main`), PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে, এবং **কাজ ও যাচাই (লোকাল টেস্ট/check ও CI) শেষ হলে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 - **SSC Registration / BoardResult:** পুনরুদ্ধার করা যাবে না (migration 0035 irreversible); `RetiredBoardFeatureTests` pass থাকবে।
 - **live/production:** production DB, live Render, credentials, S3/bucket, cron — কিছুই ছোঁয়া বা সক্রিয় করা যাবে না। কোনো password/token chat-এ চাওয়া বা লেখা যাবে না (owner নিজে Render env-এ দেবেন)।
 - **git:** `reset --hard`, `git clean`, force-push নয়। pre-existing uncommitted change স্পর্শ করা যাবে না। commit ছোট ও বর্ণনামূলক।
@@ -1512,17 +1513,17 @@ python manage.py test students
 node --test students/js/*.test.js
 ```
 
-- Baseline ধরা হয় ≈৬২৫ Django + ≈১৪ Node (সেশন ০০-এর যাচাই সেটি নিশ্চিত/সংশোধন করবে)। নতুন টেস্ট যোগ হলে প্রকৃত সংখ্যা ডকে ও স্ট্যাটাস ব্লকে লিখবে।
+- OF-05-এর আগের local baseline ছিল ৮২৬ Django + ২৯ Node; এই implementation-এর final verified সংখ্যা ৮৫২ Django + ২৯ Node। নতুন run-এ প্রকৃত সংখ্যা report/PROGRESS-এ লিখবে।
 - কোনো কমান্ড fail করলে লুকাবে না — root cause-সহ লিখবে এবং সেশন বন্ধ করার আগে ঠিক করার চেষ্টা করবে; না পারলে স্ট্যাটাস **🟡 আংশিক**।
 - **CI:** PR-এ `.github/workflows/tests.yml` (sqlite + postgres:16 + Node) pass হতে হবে; `gh pr checks <PR>` দিয়ে যাচাই করে ফল PROGRESS.md-এ লিখবে।
 
-## ৬. commit, push ও PR
+## ৬. commit, push, PR ও `main`-এ merge
 
 - প্রতিটি কারণের জন্য ছোট commit; message-এ session ID (যেমন `OF-05: <সংক্ষিপ্ত>`)।
 - `git add` করার আগে `git status` দিয়ে নিশ্চিত হবে যে `.env`/`db.sqlite3`/`media/`/`backups/` ঢুকছে না।
-- `git push origin arena/01a0b7f7-school-management-system`।
-- `gh pr create --base main --head arena/01a0b7f7-school-management-system` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
-- merge করবে না (owner অনুমোদন সাপেক্ষে)।
+- `git push origin <current-branch>`।
+- `gh pr create --base main --head <current-branch>` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
+- ডক ও `PROGRESS.md` আপডেটসহ সব লোকাল টেস্ট/check এবং PR-এর CI checks (`gh pr checks <PR>`) সবুজ হলে **কাজ শেষে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 
 ## ৭. ডক ও ট্র্যাকার আপডেট (এই সেশনের অবিচ্ছেদ্য অংশ)
 
@@ -1531,12 +1532,13 @@ node --test students/js/*.test.js
 3. সেশন-রিপোর্ট (ছোট, ১ পৃষ্ঠা): `docs/prompts/reports/OF-05.md` — আগের অবস্থা → এখনকার অবস্থা, প্রমাণ (কমান্ড + ফল), যাচাই হয়নি এমন অংশ, বাকি ঝুঁকি, owner-সিদ্ধান্ত।
 4. এই সেশনের পরের প্রম্পটটি এখনো `⏳ অপেক্ষমাণ` — সেটি কেউ নিজে থেকে শুরু করবে না; owner ক্রমিকভাবে দেবেন।
 
-## ৮. owner-এর সিদ্ধান্ত প্রয়োজন হলে
+## ৮. owner-এর সিদ্ধান্ত (২০২৬-১০-০৬-এ রেকর্ড)
 
-- Admission form-এ ছবি নেওয়া হবে কি না (public form-এ upload = rate limit/spam ঝুঁকি) — owner সিদ্ধান্ত।
-- ছবি সর্বোচ্চ আকার (এখন ২MB) ও minimum resolution policy।
-- Purge/TC-এর পর ছবি মুছে ফেলা হবে কি না (audit/legal কারণে রাখতে হতে পারে)।
-> সিদ্ধান্ত ছাড়া কাজ আটকে গেলে: কোড বদলাবে না, `docs/prompts/PROGRESS.md`-এ স্ট্যাটাস `⛔ ব্লকড (owner decision)` লিখবে, সিদ্ধান্ত-অনুরোধ `docs/prompts/reports/OF-05.md`-এ লিখবে (প্রশ্ন · কেন দরকার · প্রতিটি বিকল্পের প্রভাব · সুপারিশ), এবং শেষ ব্লকে পরিষ্কারভাবে বলবে।
+- Admission forms (public ও internal): **photo নেওয়া হবে না**।
+- File policy: **max 2 MiB**, min **300×300**, max **4096×4096 px**, boundary inclusive; JPG/JPEG/PNG/GIF রাখা হবে।
+- Retention: student record থাকলে archive/TC-তেও photo থাকবে; per-student clear ও institution-scoped bulk cleanup থাকবে; hard purge-এ storage file delete হবে।
+
+এই সিদ্ধান্তে policy blocker নেই — কাজ ও যাচাই (টেস্ট/CI) শেষ হলে PR-টি `main`-এ merge করবে (`gh pr merge <PR> --merge`); কোনো অমীমাংসিত ঝুঁকি থাকলে `docs/prompts/reports/OF-05.md` ও `PROGRESS.md`-এ নথিবদ্ধ করবে।
 
 ## ৯. আউটপুট ফরম্যাট
 
@@ -1568,7 +1570,7 @@ _বিভাগ: Office · ধরন: উন্নয়ন · নির্ভ�
 ```
 ✔ শেষ হয়েছে: প্রম্পট ১৪ / ২৮ (prompt 14/28) — সেশন OF-06 → <✅ সম্পন্ন / 🟡 আংশিক / ⛔ ব্লকড>
    প্রমাণ: <ফোকাসড টেস্ট> · পূর্ণ suite <n> Django + <m> Node · check <result>
-   Commit: <sha> · PR: #<n> (<state>) · ডক আপডেট: <files>
+   Commit: <sha> · PR: #<n> (MERGED) · ডক আপডেট: <files>
    পরের প্রম্পট: প্রম্পট ১৫ / ২৮ (OF-07 — Admission/import integrity) — এক লাইনে কী বাকি
 ```
 
@@ -1596,8 +1598,8 @@ _বিভাগ: Office · ধরন: উন্নয়ন · নির্ভ�
 
 ## ৪. সীমা ও নিয়ম (সব প্রম্পটে প্রযোজ্য)
 
-- **branch:** সব কাজ `arena/01a0b7f7-school-management-system`-এ। `main`-এ সরাসরি push নয়, অন্য কোনো branch-এ যাওয়া নয়। শেষে `git push origin arena/01a0b7f7-school-management-system`।
-- **PR:** পরিবর্তন থাকলে ওই branch থেকেই PR খুলবে (`gh pr create --base main`), কিন্তু **owner-এর অনুমোদন ছাড়া merge করবে না**। PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে।
+- **branch:** সব কাজ চলমান সেশন branch-এ করবে (অন্য কোনো branch-এ যাওয়া নয়; `main`-এ সরাসরি `git push` না করে PR-এর মাধ্যমে `main`-এ মার্জ করবে)। শেষে `git push origin <current-branch>`।
+- **PR ও `main`-এ মার্জ:** পরিবর্তন থাকলে ওই সেশন branch থেকেই PR খুলবে (`gh pr create --base main`), PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে, এবং **কাজ ও যাচাই (লোকাল টেস্ট/check ও CI) শেষ হলে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 - **SSC Registration / BoardResult:** পুনরুদ্ধার করা যাবে না (migration 0035 irreversible); `RetiredBoardFeatureTests` pass থাকবে।
 - **live/production:** production DB, live Render, credentials, S3/bucket, cron — কিছুই ছোঁয়া বা সক্রিয় করা যাবে না। কোনো password/token chat-এ চাওয়া বা লেখা যাবে না (owner নিজে Render env-এ দেবেন)।
 - **git:** `reset --hard`, `git clean`, force-push নয়। pre-existing uncommitted change স্পর্শ করা যাবে না। commit ছোট ও বর্ণনামূলক।
@@ -1634,13 +1636,13 @@ node --test students/js/*.test.js
 - কোনো কমান্ড fail করলে লুকাবে না — root cause-সহ লিখবে এবং সেশন বন্ধ করার আগে ঠিক করার চেষ্টা করবে; না পারলে স্ট্যাটাস **🟡 আংশিক**।
 - **CI:** PR-এ `.github/workflows/tests.yml` (sqlite + postgres:16 + Node) pass হতে হবে; `gh pr checks <PR>` দিয়ে যাচাই করে ফল PROGRESS.md-এ লিখবে।
 
-## ৬. commit, push ও PR
+## ৬. commit, push, PR ও `main`-এ merge
 
 - প্রতিটি কারণের জন্য ছোট commit; message-এ session ID (যেমন `OF-06: <সংক্ষিপ্ত>`)।
 - `git add` করার আগে `git status` দিয়ে নিশ্চিত হবে যে `.env`/`db.sqlite3`/`media/`/`backups/` ঢুকছে না।
-- `git push origin arena/01a0b7f7-school-management-system`।
-- `gh pr create --base main --head arena/01a0b7f7-school-management-system` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
-- merge করবে না (owner অনুমোদন সাপেক্ষে)।
+- `git push origin <current-branch>`।
+- `gh pr create --base main --head <current-branch>` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
+- ডক ও `PROGRESS.md` আপডেটসহ সব লোকাল টেস্ট/check এবং PR-এর CI checks (`gh pr checks <PR>`) সবুজ হলে **কাজ শেষে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 
 ## ৭. ডক ও ট্র্যাকার আপডেট (এই সেশনের অবিচ্ছেদ্য অংশ)
 
@@ -1686,7 +1688,7 @@ _বিভাগ: Office · ধরন: যাচাই · নির্ভরত�
 ```
 ✔ শেষ হয়েছে: প্রম্পট ১৫ / ২৮ (prompt 15/28) — সেশন OF-07 → <✅ সম্পন্ন / 🟡 আংশিক / ⛔ ব্লকড>
    প্রমাণ: <ফোকাসড টেস্ট> · পূর্ণ suite <n> Django + <m> Node · check <result>
-   Commit: <sha> · PR: #<n> (<state>) · ডক আপডেট: <files>
+   Commit: <sha> · PR: #<n> (MERGED) · ডক আপডেট: <files>
    পরের প্রম্পট: প্রম্পট ১৬ / ২৮ (OF-08 — Archive/promotion/certificates) — এক লাইনে কী বাকি
 ```
 
@@ -1715,8 +1717,8 @@ _বিভাগ: Office · ধরন: যাচাই · নির্ভরত�
 
 ## ৪. সীমা ও নিয়ম (সব প্রম্পটে প্রযোজ্য)
 
-- **branch:** সব কাজ `arena/01a0b7f7-school-management-system`-এ। `main`-এ সরাসরি push নয়, অন্য কোনো branch-এ যাওয়া নয়। শেষে `git push origin arena/01a0b7f7-school-management-system`।
-- **PR:** পরিবর্তন থাকলে ওই branch থেকেই PR খুলবে (`gh pr create --base main`), কিন্তু **owner-এর অনুমোদন ছাড়া merge করবে না**। PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে।
+- **branch:** সব কাজ চলমান সেশন branch-এ করবে (অন্য কোনো branch-এ যাওয়া নয়; `main`-এ সরাসরি `git push` না করে PR-এর মাধ্যমে `main`-এ মার্জ করবে)। শেষে `git push origin <current-branch>`।
+- **PR ও `main`-এ মার্জ:** পরিবর্তন থাকলে ওই সেশন branch থেকেই PR খুলবে (`gh pr create --base main`), PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে, এবং **কাজ ও যাচাই (লোকাল টেস্ট/check ও CI) শেষ হলে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 - **SSC Registration / BoardResult:** পুনরুদ্ধার করা যাবে না (migration 0035 irreversible); `RetiredBoardFeatureTests` pass থাকবে।
 - **live/production:** production DB, live Render, credentials, S3/bucket, cron — কিছুই ছোঁয়া বা সক্রিয় করা যাবে না। কোনো password/token chat-এ চাওয়া বা লেখা যাবে না (owner নিজে Render env-এ দেবেন)।
 - **git:** `reset --hard`, `git clean`, force-push নয়। pre-existing uncommitted change স্পর্শ করা যাবে না। commit ছোট ও বর্ণনামূলক।
@@ -1754,13 +1756,13 @@ node --test students/js/*.test.js
 - কোনো কমান্ড fail করলে লুকাবে না — root cause-সহ লিখবে এবং সেশন বন্ধ করার আগে ঠিক করার চেষ্টা করবে; না পারলে স্ট্যাটাস **🟡 আংশিক**।
 - **CI:** PR-এ `.github/workflows/tests.yml` (sqlite + postgres:16 + Node) pass হতে হবে; `gh pr checks <PR>` দিয়ে যাচাই করে ফল PROGRESS.md-এ লিখবে।
 
-## ৬. commit, push ও PR
+## ৬. commit, push, PR ও `main`-এ merge
 
 - প্রতিটি কারণের জন্য ছোট commit; message-এ session ID (যেমন `OF-07: <সংক্ষিপ্ত>`)।
 - `git add` করার আগে `git status` দিয়ে নিশ্চিত হবে যে `.env`/`db.sqlite3`/`media/`/`backups/` ঢুকছে না।
-- `git push origin arena/01a0b7f7-school-management-system`।
-- `gh pr create --base main --head arena/01a0b7f7-school-management-system` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
-- merge করবে না (owner অনুমোদন সাপেক্ষে)।
+- `git push origin <current-branch>`।
+- `gh pr create --base main --head <current-branch>` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
+- ডক ও `PROGRESS.md` আপডেটসহ সব লোকাল টেস্ট/check এবং PR-এর CI checks (`gh pr checks <PR>`) সবুজ হলে **কাজ শেষে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 
 ## ৭. ডক ও ট্র্যাকার আপডেট (এই সেশনের অবিচ্ছেদ্য অংশ)
 
@@ -1806,7 +1808,7 @@ _বিভাগ: Office · ধরন: যাচাই · নির্ভরত�
 ```
 ✔ শেষ হয়েছে: প্রম্পট ১৬ / ২৮ (prompt 16/28) — সেশন OF-08 → <✅ সম্পন্ন / 🟡 আংশিক / ⛔ ব্লকড>
    প্রমাণ: <ফোকাসড টেস্ট> · পূর্ণ suite <n> Django + <m> Node · check <result>
-   Commit: <sha> · PR: #<n> (<state>) · ডক আপডেট: <files>
+   Commit: <sha> · PR: #<n> (MERGED) · ডক আপডেট: <files>
    পরের প্রম্পট: প্রম্পট ১৭ / ২৮ (DB-01 — Dashboard/navigation) — এক লাইনে কী বাকি
 ```
 
@@ -1834,8 +1836,8 @@ _বিভাগ: Office · ধরন: যাচাই · নির্ভরত�
 
 ## ৪. সীমা ও নিয়ম (সব প্রম্পটে প্রযোজ্য)
 
-- **branch:** সব কাজ `arena/01a0b7f7-school-management-system`-এ। `main`-এ সরাসরি push নয়, অন্য কোনো branch-এ যাওয়া নয়। শেষে `git push origin arena/01a0b7f7-school-management-system`।
-- **PR:** পরিবর্তন থাকলে ওই branch থেকেই PR খুলবে (`gh pr create --base main`), কিন্তু **owner-এর অনুমোদন ছাড়া merge করবে না**। PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে।
+- **branch:** সব কাজ চলমান সেশন branch-এ করবে (অন্য কোনো branch-এ যাওয়া নয়; `main`-এ সরাসরি `git push` না করে PR-এর মাধ্যমে `main`-এ মার্জ করবে)। শেষে `git push origin <current-branch>`।
+- **PR ও `main`-এ মার্জ:** পরিবর্তন থাকলে ওই সেশন branch থেকেই PR খুলবে (`gh pr create --base main`), PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে, এবং **কাজ ও যাচাই (লোকাল টেস্ট/check ও CI) শেষ হলে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 - **SSC Registration / BoardResult:** পুনরুদ্ধার করা যাবে না (migration 0035 irreversible); `RetiredBoardFeatureTests` pass থাকবে।
 - **live/production:** production DB, live Render, credentials, S3/bucket, cron — কিছুই ছোঁয়া বা সক্রিয় করা যাবে না। কোনো password/token chat-এ চাওয়া বা লেখা যাবে না (owner নিজে Render env-এ দেবেন)।
 - **git:** `reset --hard`, `git clean`, force-push নয়। pre-existing uncommitted change স্পর্শ করা যাবে না। commit ছোট ও বর্ণনামূলক।
@@ -1872,13 +1874,13 @@ node --test students/js/*.test.js
 - কোনো কমান্ড fail করলে লুকাবে না — root cause-সহ লিখবে এবং সেশন বন্ধ করার আগে ঠিক করার চেষ্টা করবে; না পারলে স্ট্যাটাস **🟡 আংশিক**।
 - **CI:** PR-এ `.github/workflows/tests.yml` (sqlite + postgres:16 + Node) pass হতে হবে; `gh pr checks <PR>` দিয়ে যাচাই করে ফল PROGRESS.md-এ লিখবে।
 
-## ৬. commit, push ও PR
+## ৬. commit, push, PR ও `main`-এ merge
 
 - প্রতিটি কারণের জন্য ছোট commit; message-এ session ID (যেমন `OF-08: <সংক্ষিপ্ত>`)।
 - `git add` করার আগে `git status` দিয়ে নিশ্চিত হবে যে `.env`/`db.sqlite3`/`media/`/`backups/` ঢুকছে না।
-- `git push origin arena/01a0b7f7-school-management-system`।
-- `gh pr create --base main --head arena/01a0b7f7-school-management-system` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
-- merge করবে না (owner অনুমোদন সাপেক্ষে)।
+- `git push origin <current-branch>`।
+- `gh pr create --base main --head <current-branch>` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
+- ডক ও `PROGRESS.md` আপডেটসহ সব লোকাল টেস্ট/check এবং PR-এর CI checks (`gh pr checks <PR>`) সবুজ হলে **কাজ শেষে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 
 ## ৭. ডক ও ট্র্যাকার আপডেট (এই সেশনের অবিচ্ছেদ্য অংশ)
 
@@ -1924,7 +1926,7 @@ _বিভাগ: Dashboard · ধরন: যাচাই + উন্নয়�
 ```
 ✔ শেষ হয়েছে: প্রম্পট ১৭ / ২৮ (prompt 17/28) — সেশন DB-01 → <✅ সম্পন্ন / 🟡 আংশিক / ⛔ ব্লকড>
    প্রমাণ: <ফোকাসড টেস্ট> · পূর্ণ suite <n> Django + <m> Node · check <result>
-   Commit: <sha> · PR: #<n> (<state>) · ডক আপডেট: <files>
+   Commit: <sha> · PR: #<n> (MERGED) · ডক আপডেট: <files>
    পরের প্রম্পট: প্রম্পট ১৮ / ২৮ (DB-02 — Developer branding) — এক লাইনে কী বাকি
 ```
 
@@ -1957,8 +1959,8 @@ _বিভাগ: Dashboard · ধরন: যাচাই + উন্নয়�
 
 ## ৪. সীমা ও নিয়ম (সব প্রম্পটে প্রযোজ্য)
 
-- **branch:** সব কাজ `arena/01a0b7f7-school-management-system`-এ। `main`-এ সরাসরি push নয়, অন্য কোনো branch-এ যাওয়া নয়। শেষে `git push origin arena/01a0b7f7-school-management-system`।
-- **PR:** পরিবর্তন থাকলে ওই branch থেকেই PR খুলবে (`gh pr create --base main`), কিন্তু **owner-এর অনুমোদন ছাড়া merge করবে না**। PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে।
+- **branch:** সব কাজ চলমান সেশন branch-এ করবে (অন্য কোনো branch-এ যাওয়া নয়; `main`-এ সরাসরি `git push` না করে PR-এর মাধ্যমে `main`-এ মার্জ করবে)। শেষে `git push origin <current-branch>`।
+- **PR ও `main`-এ মার্জ:** পরিবর্তন থাকলে ওই সেশন branch থেকেই PR খুলবে (`gh pr create --base main`), PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে, এবং **কাজ ও যাচাই (লোকাল টেস্ট/check ও CI) শেষ হলে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 - **SSC Registration / BoardResult:** পুনরুদ্ধার করা যাবে না (migration 0035 irreversible); `RetiredBoardFeatureTests` pass থাকবে।
 - **live/production:** production DB, live Render, credentials, S3/bucket, cron — কিছুই ছোঁয়া বা সক্রিয় করা যাবে না। কোনো password/token chat-এ চাওয়া বা লেখা যাবে না (owner নিজে Render env-এ দেবেন)।
 - **git:** `reset --hard`, `git clean`, force-push নয়। pre-existing uncommitted change স্পর্শ করা যাবে না। commit ছোট ও বর্ণনামূলক।
@@ -1994,13 +1996,13 @@ node --test students/js/*.test.js
 - কোনো কমান্ড fail করলে লুকাবে না — root cause-সহ লিখবে এবং সেশন বন্ধ করার আগে ঠিক করার চেষ্টা করবে; না পারলে স্ট্যাটাস **🟡 আংশিক**।
 - **CI:** PR-এ `.github/workflows/tests.yml` (sqlite + postgres:16 + Node) pass হতে হবে; `gh pr checks <PR>` দিয়ে যাচাই করে ফল PROGRESS.md-এ লিখবে।
 
-## ৬. commit, push ও PR
+## ৬. commit, push, PR ও `main`-এ merge
 
 - প্রতিটি কারণের জন্য ছোট commit; message-এ session ID (যেমন `DB-01: <সংক্ষিপ্ত>`)।
 - `git add` করার আগে `git status` দিয়ে নিশ্চিত হবে যে `.env`/`db.sqlite3`/`media/`/`backups/` ঢুকছে না।
-- `git push origin arena/01a0b7f7-school-management-system`।
-- `gh pr create --base main --head arena/01a0b7f7-school-management-system` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
-- merge করবে না (owner অনুমোদন সাপেক্ষে)।
+- `git push origin <current-branch>`।
+- `gh pr create --base main --head <current-branch>` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
+- ডক ও `PROGRESS.md` আপডেটসহ সব লোকাল টেস্ট/check এবং PR-এর CI checks (`gh pr checks <PR>`) সবুজ হলে **কাজ শেষে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 
 ## ৭. ডক ও ট্র্যাকার আপডেট (এই সেশনের অবিচ্ছেদ্য অংশ)
 
@@ -2046,7 +2048,7 @@ _বিভাগ: মূল ব্যবস্থা · ধরন: সংশো�
 ```
 ✔ শেষ হয়েছে: প্রম্পট ১৮ / ২৮ (prompt 18/28) — সেশন DB-02 → <✅ সম্পন্ন / 🟡 আংশিক / ⛔ ব্লকড>
    প্রমাণ: <ফোকাসড টেস্ট> · পূর্ণ suite <n> Django + <m> Node · check <result>
-   Commit: <sha> · PR: #<n> (<state>) · ডক আপডেট: <files>
+   Commit: <sha> · PR: #<n> (MERGED) · ডক আপডেট: <files>
    পরের প্রম্পট: প্রম্পট ১৯ / ২৮ (DB-03 — Permissions ও data isolation) — এক লাইনে কী বাকি
 ```
 
@@ -2075,8 +2077,8 @@ _বিভাগ: মূল ব্যবস্থা · ধরন: সংশো�
 
 ## ৪. সীমা ও নিয়ম (সব প্রম্পটে প্রযোজ্য)
 
-- **branch:** সব কাজ `arena/01a0b7f7-school-management-system`-এ। `main`-এ সরাসরি push নয়, অন্য কোনো branch-এ যাওয়া নয়। শেষে `git push origin arena/01a0b7f7-school-management-system`।
-- **PR:** পরিবর্তন থাকলে ওই branch থেকেই PR খুলবে (`gh pr create --base main`), কিন্তু **owner-এর অনুমোদন ছাড়া merge করবে না**। PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে।
+- **branch:** সব কাজ চলমান সেশন branch-এ করবে (অন্য কোনো branch-এ যাওয়া নয়; `main`-এ সরাসরি `git push` না করে PR-এর মাধ্যমে `main`-এ মার্জ করবে)। শেষে `git push origin <current-branch>`।
+- **PR ও `main`-এ মার্জ:** পরিবর্তন থাকলে ওই সেশন branch থেকেই PR খুলবে (`gh pr create --base main`), PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে, এবং **কাজ ও যাচাই (লোকাল টেস্ট/check ও CI) শেষ হলে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 - **SSC Registration / BoardResult:** পুনরুদ্ধার করা যাবে না (migration 0035 irreversible); `RetiredBoardFeatureTests` pass থাকবে।
 - **live/production:** production DB, live Render, credentials, S3/bucket, cron — কিছুই ছোঁয়া বা সক্রিয় করা যাবে না। কোনো password/token chat-এ চাওয়া বা লেখা যাবে না (owner নিজে Render env-এ দেবেন)।
 - **git:** `reset --hard`, `git clean`, force-push নয়। pre-existing uncommitted change স্পর্শ করা যাবে না। commit ছোট ও বর্ণনামূলক।
@@ -2112,13 +2114,13 @@ node --test students/js/*.test.js
 - কোনো কমান্ড fail করলে লুকাবে না — root cause-সহ লিখবে এবং সেশন বন্ধ করার আগে ঠিক করার চেষ্টা করবে; না পারলে স্ট্যাটাস **🟡 আংশিক**।
 - **CI:** PR-এ `.github/workflows/tests.yml` (sqlite + postgres:16 + Node) pass হতে হবে; `gh pr checks <PR>` দিয়ে যাচাই করে ফল PROGRESS.md-এ লিখবে।
 
-## ৬. commit, push ও PR
+## ৬. commit, push, PR ও `main`-এ merge
 
 - প্রতিটি কারণের জন্য ছোট commit; message-এ session ID (যেমন `DB-02: <সংক্ষিপ্ত>`)।
 - `git add` করার আগে `git status` দিয়ে নিশ্চিত হবে যে `.env`/`db.sqlite3`/`media/`/`backups/` ঢুকছে না।
-- `git push origin arena/01a0b7f7-school-management-system`।
-- `gh pr create --base main --head arena/01a0b7f7-school-management-system` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
-- merge করবে না (owner অনুমোদন সাপেক্ষে)।
+- `git push origin <current-branch>`।
+- `gh pr create --base main --head <current-branch>` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
+- ডক ও `PROGRESS.md` আপডেটসহ সব লোকাল টেস্ট/check এবং PR-এর CI checks (`gh pr checks <PR>`) সবুজ হলে **কাজ শেষে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 
 ## ৭. ডক ও ট্র্যাকার আপডেট (এই সেশনের অবিচ্ছেদ্য অংশ)
 
@@ -2164,7 +2166,7 @@ _বিভাগ: মূল ব্যবস্থা · ধরন: নিরা�
 ```
 ✔ শেষ হয়েছে: প্রম্পট ১৯ / ২৮ (prompt 19/28) — সেশন DB-03 → <✅ সম্পন্ন / 🟡 আংশিক / ⛔ ব্লকড>
    প্রমাণ: <ফোকাসড টেস্ট> · পূর্ণ suite <n> Django + <m> Node · check <result>
-   Commit: <sha> · PR: #<n> (<state>) · ডক আপডেট: <files>
+   Commit: <sha> · PR: #<n> (MERGED) · ডক আপডেট: <files>
    পরের প্রম্পট: প্রম্পট ২০ / ২৮ (DB-04 — Settings ও CI) — এক লাইনে কী বাকি
 ```
 
@@ -2196,8 +2198,8 @@ _বিভাগ: মূল ব্যবস্থা · ধরন: নিরা�
 
 ## ৪. সীমা ও নিয়ম (সব প্রম্পটে প্রযোজ্য)
 
-- **branch:** সব কাজ `arena/01a0b7f7-school-management-system`-এ। `main`-এ সরাসরি push নয়, অন্য কোনো branch-এ যাওয়া নয়। শেষে `git push origin arena/01a0b7f7-school-management-system`।
-- **PR:** পরিবর্তন থাকলে ওই branch থেকেই PR খুলবে (`gh pr create --base main`), কিন্তু **owner-এর অনুমোদন ছাড়া merge করবে না**। PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে।
+- **branch:** সব কাজ চলমান সেশন branch-এ করবে (অন্য কোনো branch-এ যাওয়া নয়; `main`-এ সরাসরি `git push` না করে PR-এর মাধ্যমে `main`-এ মার্জ করবে)। শেষে `git push origin <current-branch>`।
+- **PR ও `main`-এ মার্জ:** পরিবর্তন থাকলে ওই সেশন branch থেকেই PR খুলবে (`gh pr create --base main`), PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে, এবং **কাজ ও যাচাই (লোকাল টেস্ট/check ও CI) শেষ হলে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 - **SSC Registration / BoardResult:** পুনরুদ্ধার করা যাবে না (migration 0035 irreversible); `RetiredBoardFeatureTests` pass থাকবে।
 - **live/production:** production DB, live Render, credentials, S3/bucket, cron — কিছুই ছোঁয়া বা সক্রিয় করা যাবে না। কোনো password/token chat-এ চাওয়া বা লেখা যাবে না (owner নিজে Render env-এ দেবেন)।
 - **git:** `reset --hard`, `git clean`, force-push নয়। pre-existing uncommitted change স্পর্শ করা যাবে না। commit ছোট ও বর্ণনামূলক।
@@ -2236,13 +2238,13 @@ node --test students/js/*.test.js
 - কোনো কমান্ড fail করলে লুকাবে না — root cause-সহ লিখবে এবং সেশন বন্ধ করার আগে ঠিক করার চেষ্টা করবে; না পারলে স্ট্যাটাস **🟡 আংশিক**।
 - **CI:** PR-এ `.github/workflows/tests.yml` (sqlite + postgres:16 + Node) pass হতে হবে; `gh pr checks <PR>` দিয়ে যাচাই করে ফল PROGRESS.md-এ লিখবে।
 
-## ৬. commit, push ও PR
+## ৬. commit, push, PR ও `main`-এ merge
 
 - প্রতিটি কারণের জন্য ছোট commit; message-এ session ID (যেমন `DB-03: <সংক্ষিপ্ত>`)।
 - `git add` করার আগে `git status` দিয়ে নিশ্চিত হবে যে `.env`/`db.sqlite3`/`media/`/`backups/` ঢুকছে না।
-- `git push origin arena/01a0b7f7-school-management-system`।
-- `gh pr create --base main --head arena/01a0b7f7-school-management-system` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
-- merge করবে না (owner অনুমোদন সাপেক্ষে)।
+- `git push origin <current-branch>`।
+- `gh pr create --base main --head <current-branch>` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
+- ডক ও `PROGRESS.md` আপডেটসহ সব লোকাল টেস্ট/check এবং PR-এর CI checks (`gh pr checks <PR>`) সবুজ হলে **কাজ শেষে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 
 ## ৭. ডক ও ট্র্যাকার আপডেট (এই সেশনের অবিচ্ছেদ্য অংশ)
 
@@ -2288,7 +2290,7 @@ _বিভাগ: মূল ব্যবস্থা · ধরন: নিরা�
 ```
 ✔ শেষ হয়েছে: প্রম্পট ২০ / ২৮ (prompt 20/28) — সেশন DB-04 → <✅ সম্পন্ন / 🟡 আংশিক / ⛔ ব্লকড>
    প্রমাণ: <ফোকাসড টেস্ট> · পূর্ণ suite <n> Django + <m> Node · check <result>
-   Commit: <sha> · PR: #<n> (<state>) · ডক আপডেট: <files>
+   Commit: <sha> · PR: #<n> (MERGED) · ডক আপডেট: <files>
    পরের প্রম্পট: প্রম্পট ২১ / ২৮ (DB-05 — Backup tooling) — এক লাইনে কী বাকি
 ```
 
@@ -2321,8 +2323,8 @@ _বিভাগ: মূল ব্যবস্থা · ধরন: নিরা�
 
 ## ৪. সীমা ও নিয়ম (সব প্রম্পটে প্রযোজ্য)
 
-- **branch:** সব কাজ `arena/01a0b7f7-school-management-system`-এ। `main`-এ সরাসরি push নয়, অন্য কোনো branch-এ যাওয়া নয়। শেষে `git push origin arena/01a0b7f7-school-management-system`।
-- **PR:** পরিবর্তন থাকলে ওই branch থেকেই PR খুলবে (`gh pr create --base main`), কিন্তু **owner-এর অনুমোদন ছাড়া merge করবে না**। PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে।
+- **branch:** সব কাজ চলমান সেশন branch-এ করবে (অন্য কোনো branch-এ যাওয়া নয়; `main`-এ সরাসরি `git push` না করে PR-এর মাধ্যমে `main`-এ মার্জ করবে)। শেষে `git push origin <current-branch>`।
+- **PR ও `main`-এ মার্জ:** পরিবর্তন থাকলে ওই সেশন branch থেকেই PR খুলবে (`gh pr create --base main`), PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে, এবং **কাজ ও যাচাই (লোকাল টেস্ট/check ও CI) শেষ হলে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 - **SSC Registration / BoardResult:** পুনরুদ্ধার করা যাবে না (migration 0035 irreversible); `RetiredBoardFeatureTests` pass থাকবে।
 - **live/production:** production DB, live Render, credentials, S3/bucket, cron — কিছুই ছোঁয়া বা সক্রিয় করা যাবে না। কোনো password/token chat-এ চাওয়া বা লেখা যাবে না (owner নিজে Render env-এ দেবেন)।
 - **git:** `reset --hard`, `git clean`, force-push নয়। pre-existing uncommitted change স্পর্শ করা যাবে না। commit ছোট ও বর্ণনামূলক।
@@ -2359,13 +2361,13 @@ node --test students/js/*.test.js
 - কোনো কমান্ড fail করলে লুকাবে না — root cause-সহ লিখবে এবং সেশন বন্ধ করার আগে ঠিক করার চেষ্টা করবে; না পারলে স্ট্যাটাস **🟡 আংশিক**।
 - **CI:** PR-এ `.github/workflows/tests.yml` (sqlite + postgres:16 + Node) pass হতে হবে; `gh pr checks <PR>` দিয়ে যাচাই করে ফল PROGRESS.md-এ লিখবে।
 
-## ৬. commit, push ও PR
+## ৬. commit, push, PR ও `main`-এ merge
 
 - প্রতিটি কারণের জন্য ছোট commit; message-এ session ID (যেমন `DB-04: <সংক্ষিপ্ত>`)।
 - `git add` করার আগে `git status` দিয়ে নিশ্চিত হবে যে `.env`/`db.sqlite3`/`media/`/`backups/` ঢুকছে না।
-- `git push origin arena/01a0b7f7-school-management-system`।
-- `gh pr create --base main --head arena/01a0b7f7-school-management-system` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
-- merge করবে না (owner অনুমোদন সাপেক্ষে)।
+- `git push origin <current-branch>`।
+- `gh pr create --base main --head <current-branch>` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
+- ডক ও `PROGRESS.md` আপডেটসহ সব লোকাল টেস্ট/check এবং PR-এর CI checks (`gh pr checks <PR>`) সবুজ হলে **কাজ শেষে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 
 ## ৭. ডক ও ট্র্যাকার আপডেট (এই সেশনের অবিচ্ছেদ্য অংশ)
 
@@ -2411,7 +2413,7 @@ _বিভাগ: মূল ব্যবস্থা · ধরন: নতুন 
 ```
 ✔ শেষ হয়েছে: প্রম্পট ২১ / ২৮ (prompt 21/28) — সেশন DB-05 → <✅ সম্পন্ন / 🟡 আংশিক / ⛔ ব্লকড>
    প্রমাণ: <ফোকাসড টেস্ট> · পূর্ণ suite <n> Django + <m> Node · check <result>
-   Commit: <sha> · PR: #<n> (<state>) · ডক আপডেট: <files>
+   Commit: <sha> · PR: #<n> (MERGED) · ডক আপডেট: <files>
    পরের প্রম্পট: প্রম্পট ২২ / ২৮ (DB-06 — Restore drill ও automation) — এক লাইনে কী বাকি
 ```
 
@@ -2444,8 +2446,8 @@ _বিভাগ: মূল ব্যবস্থা · ধরন: নতুন 
 
 ## ৪. সীমা ও নিয়ম (সব প্রম্পটে প্রযোজ্য)
 
-- **branch:** সব কাজ `arena/01a0b7f7-school-management-system`-এ। `main`-এ সরাসরি push নয়, অন্য কোনো branch-এ যাওয়া নয়। শেষে `git push origin arena/01a0b7f7-school-management-system`।
-- **PR:** পরিবর্তন থাকলে ওই branch থেকেই PR খুলবে (`gh pr create --base main`), কিন্তু **owner-এর অনুমোদন ছাড়া merge করবে না**। PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে।
+- **branch:** সব কাজ চলমান সেশন branch-এ করবে (অন্য কোনো branch-এ যাওয়া নয়; `main`-এ সরাসরি `git push` না করে PR-এর মাধ্যমে `main`-এ মার্জ করবে)। শেষে `git push origin <current-branch>`।
+- **PR ও `main`-এ মার্জ:** পরিবর্তন থাকলে ওই সেশন branch থেকেই PR খুলবে (`gh pr create --base main`), PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে, এবং **কাজ ও যাচাই (লোকাল টেস্ট/check ও CI) শেষ হলে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 - **SSC Registration / BoardResult:** পুনরুদ্ধার করা যাবে না (migration 0035 irreversible); `RetiredBoardFeatureTests` pass থাকবে।
 - **live/production:** production DB, live Render, credentials, S3/bucket, cron — কিছুই ছোঁয়া বা সক্রিয় করা যাবে না। কোনো password/token chat-এ চাওয়া বা লেখা যাবে না (owner নিজে Render env-এ দেবেন)।
 - **git:** `reset --hard`, `git clean`, force-push নয়। pre-existing uncommitted change স্পর্শ করা যাবে না। commit ছোট ও বর্ণনামূলক।
@@ -2481,13 +2483,13 @@ node --test students/js/*.test.js
 - কোনো কমান্ড fail করলে লুকাবে না — root cause-সহ লিখবে এবং সেশন বন্ধ করার আগে ঠিক করার চেষ্টা করবে; না পারলে স্ট্যাটাস **🟡 আংশিক**।
 - **CI:** PR-এ `.github/workflows/tests.yml` (sqlite + postgres:16 + Node) pass হতে হবে; `gh pr checks <PR>` দিয়ে যাচাই করে ফল PROGRESS.md-এ লিখবে।
 
-## ৬. commit, push ও PR
+## ৬. commit, push, PR ও `main`-এ merge
 
 - প্রতিটি কারণের জন্য ছোট commit; message-এ session ID (যেমন `DB-05: <সংক্ষিপ্ত>`)।
 - `git add` করার আগে `git status` দিয়ে নিশ্চিত হবে যে `.env`/`db.sqlite3`/`media/`/`backups/` ঢুকছে না।
-- `git push origin arena/01a0b7f7-school-management-system`।
-- `gh pr create --base main --head arena/01a0b7f7-school-management-system` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
-- merge করবে না (owner অনুমোদন সাপেক্ষে)।
+- `git push origin <current-branch>`।
+- `gh pr create --base main --head <current-branch>` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
+- ডক ও `PROGRESS.md` আপডেটসহ সব লোকাল টেস্ট/check এবং PR-এর CI checks (`gh pr checks <PR>`) সবুজ হলে **কাজ শেষে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 
 ## ৭. ডক ও ট্র্যাকার আপডেট (এই সেশনের অবিচ্ছেদ্য অংশ)
 
@@ -2534,7 +2536,7 @@ _বিভাগ: মূল ব্যবস্থা · ধরন: যাচা�
 ```
 ✔ শেষ হয়েছে: প্রম্পট ২২ / ২৮ (prompt 22/28) — সেশন DB-06 → <✅ সম্পন্ন / 🟡 আংশিক / ⛔ ব্লকড>
    প্রমাণ: <ফোকাসড টেস্ট> · পূর্ণ suite <n> Django + <m> Node · check <result>
-   Commit: <sha> · PR: #<n> (<state>) · ডক আপডেট: <files>
+   Commit: <sha> · PR: #<n> (MERGED) · ডক আপডেট: <files>
    পরের প্রম্পট: প্রম্পট ২৩ / ২৮ (AT-01 — Entry/correction) — এক লাইনে কী বাকি
 ```
 
@@ -2564,8 +2566,8 @@ _বিভাগ: মূল ব্যবস্থা · ধরন: যাচা�
 
 ## ৪. সীমা ও নিয়ম (সব প্রম্পটে প্রযোজ্য)
 
-- **branch:** সব কাজ `arena/01a0b7f7-school-management-system`-এ। `main`-এ সরাসরি push নয়, অন্য কোনো branch-এ যাওয়া নয়। শেষে `git push origin arena/01a0b7f7-school-management-system`।
-- **PR:** পরিবর্তন থাকলে ওই branch থেকেই PR খুলবে (`gh pr create --base main`), কিন্তু **owner-এর অনুমোদন ছাড়া merge করবে না**। PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে।
+- **branch:** সব কাজ চলমান সেশন branch-এ করবে (অন্য কোনো branch-এ যাওয়া নয়; `main`-এ সরাসরি `git push` না করে PR-এর মাধ্যমে `main`-এ মার্জ করবে)। শেষে `git push origin <current-branch>`।
+- **PR ও `main`-এ মার্জ:** পরিবর্তন থাকলে ওই সেশন branch থেকেই PR খুলবে (`gh pr create --base main`), PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে, এবং **কাজ ও যাচাই (লোকাল টেস্ট/check ও CI) শেষ হলে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 - **SSC Registration / BoardResult:** পুনরুদ্ধার করা যাবে না (migration 0035 irreversible); `RetiredBoardFeatureTests` pass থাকবে।
 - **live/production:** production DB, live Render, credentials, S3/bucket, cron — কিছুই ছোঁয়া বা সক্রিয় করা যাবে না। কোনো password/token chat-এ চাওয়া বা লেখা যাবে না (owner নিজে Render env-এ দেবেন)।
 - **git:** `reset --hard`, `git clean`, force-push নয়। pre-existing uncommitted change স্পর্শ করা যাবে না। commit ছোট ও বর্ণনামূলক।
@@ -2601,13 +2603,13 @@ node --test students/js/*.test.js
 - কোনো কমান্ড fail করলে লুকাবে না — root cause-সহ লিখবে এবং সেশন বন্ধ করার আগে ঠিক করার চেষ্টা করবে; না পারলে স্ট্যাটাস **🟡 আংশিক**।
 - **CI:** PR-এ `.github/workflows/tests.yml` (sqlite + postgres:16 + Node) pass হতে হবে; `gh pr checks <PR>` দিয়ে যাচাই করে ফল PROGRESS.md-এ লিখবে।
 
-## ৬. commit, push ও PR
+## ৬. commit, push, PR ও `main`-এ merge
 
 - প্রতিটি কারণের জন্য ছোট commit; message-এ session ID (যেমন `DB-06: <সংক্ষিপ্ত>`)।
 - `git add` করার আগে `git status` দিয়ে নিশ্চিত হবে যে `.env`/`db.sqlite3`/`media/`/`backups/` ঢুকছে না।
-- `git push origin arena/01a0b7f7-school-management-system`।
-- `gh pr create --base main --head arena/01a0b7f7-school-management-system` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
-- merge করবে না (owner অনুমোদন সাপেক্ষে)।
+- `git push origin <current-branch>`।
+- `gh pr create --base main --head <current-branch>` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
+- ডক ও `PROGRESS.md` আপডেটসহ সব লোকাল টেস্ট/check এবং PR-এর CI checks (`gh pr checks <PR>`) সবুজ হলে **কাজ শেষে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 
 ## ৭. ডক ও ট্র্যাকার আপডেট (এই সেশনের অবিচ্ছেদ্য অংশ)
 
@@ -2653,7 +2655,7 @@ _বিভাগ: Attendance · ধরন: যাচাই + উন্নয়�
 ```
 ✔ শেষ হয়েছে: প্রম্পট ২৩ / ২৮ (prompt 23/28) — সেশন AT-01 → <✅ সম্পন্ন / 🟡 আংশিক / ⛔ ব্লকড>
    প্রমাণ: <ফোকাসড টেস্ট> · পূর্ণ suite <n> Django + <m> Node · check <result>
-   Commit: <sha> · PR: #<n> (<state>) · ডক আপডেট: <files>
+   Commit: <sha> · PR: #<n> (MERGED) · ডক আপডেট: <files>
    পরের প্রম্পট: প্রম্পট ২৪ / ২৮ (AT-02 — Calendar/report accuracy) — এক লাইনে কী বাকি
 ```
 
@@ -2683,8 +2685,8 @@ _বিভাগ: Attendance · ধরন: যাচাই + উন্নয়�
 
 ## ৪. সীমা ও নিয়ম (সব প্রম্পটে প্রযোজ্য)
 
-- **branch:** সব কাজ `arena/01a0b7f7-school-management-system`-এ। `main`-এ সরাসরি push নয়, অন্য কোনো branch-এ যাওয়া নয়। শেষে `git push origin arena/01a0b7f7-school-management-system`।
-- **PR:** পরিবর্তন থাকলে ওই branch থেকেই PR খুলবে (`gh pr create --base main`), কিন্তু **owner-এর অনুমোদন ছাড়া merge করবে না**। PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে।
+- **branch:** সব কাজ চলমান সেশন branch-এ করবে (অন্য কোনো branch-এ যাওয়া নয়; `main`-এ সরাসরি `git push` না করে PR-এর মাধ্যমে `main`-এ মার্জ করবে)। শেষে `git push origin <current-branch>`।
+- **PR ও `main`-এ মার্জ:** পরিবর্তন থাকলে ওই সেশন branch থেকেই PR খুলবে (`gh pr create --base main`), PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে, এবং **কাজ ও যাচাই (লোকাল টেস্ট/check ও CI) শেষ হলে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 - **SSC Registration / BoardResult:** পুনরুদ্ধার করা যাবে না (migration 0035 irreversible); `RetiredBoardFeatureTests` pass থাকবে।
 - **live/production:** production DB, live Render, credentials, S3/bucket, cron — কিছুই ছোঁয়া বা সক্রিয় করা যাবে না। কোনো password/token chat-এ চাওয়া বা লেখা যাবে না (owner নিজে Render env-এ দেবেন)।
 - **git:** `reset --hard`, `git clean`, force-push নয়। pre-existing uncommitted change স্পর্শ করা যাবে না। commit ছোট ও বর্ণনামূলক।
@@ -2720,13 +2722,13 @@ node --test students/js/*.test.js
 - কোনো কমান্ড fail করলে লুকাবে না — root cause-সহ লিখবে এবং সেশন বন্ধ করার আগে ঠিক করার চেষ্টা করবে; না পারলে স্ট্যাটাস **🟡 আংশিক**।
 - **CI:** PR-এ `.github/workflows/tests.yml` (sqlite + postgres:16 + Node) pass হতে হবে; `gh pr checks <PR>` দিয়ে যাচাই করে ফল PROGRESS.md-এ লিখবে।
 
-## ৬. commit, push ও PR
+## ৬. commit, push, PR ও `main`-এ merge
 
 - প্রতিটি কারণের জন্য ছোট commit; message-এ session ID (যেমন `AT-01: <সংক্ষিপ্ত>`)।
 - `git add` করার আগে `git status` দিয়ে নিশ্চিত হবে যে `.env`/`db.sqlite3`/`media/`/`backups/` ঢুকছে না।
-- `git push origin arena/01a0b7f7-school-management-system`।
-- `gh pr create --base main --head arena/01a0b7f7-school-management-system` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
-- merge করবে না (owner অনুমোদন সাপেক্ষে)।
+- `git push origin <current-branch>`।
+- `gh pr create --base main --head <current-branch>` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
+- ডক ও `PROGRESS.md` আপডেটসহ সব লোকাল টেস্ট/check এবং PR-এর CI checks (`gh pr checks <PR>`) সবুজ হলে **কাজ শেষে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 
 ## ৭. ডক ও ট্র্যাকার আপডেট (এই সেশনের অবিচ্ছেদ্য অংশ)
 
@@ -2772,7 +2774,7 @@ _বিভাগ: Attendance · ধরন: যাচাই + উন্নয়�
 ```
 ✔ শেষ হয়েছে: প্রম্পট ২৪ / ২৮ (prompt 24/28) — সেশন AT-02 → <✅ সম্পন্ন / 🟡 আংশিক / ⛔ ব্লকড>
    প্রমাণ: <ফোকাসড টেস্ট> · পূর্ণ suite <n> Django + <m> Node · check <result>
-   Commit: <sha> · PR: #<n> (<state>) · ডক আপডেট: <files>
+   Commit: <sha> · PR: #<n> (MERGED) · ডক আপডেট: <files>
    পরের প্রম্পট: প্রম্পট ২৫ / ২৮ (EM-01 — Employee/teacher assignment) — এক লাইনে কী বাকি
 ```
 
@@ -2802,8 +2804,8 @@ _বিভাগ: Attendance · ধরন: যাচাই + উন্নয়�
 
 ## ৪. সীমা ও নিয়ম (সব প্রম্পটে প্রযোজ্য)
 
-- **branch:** সব কাজ `arena/01a0b7f7-school-management-system`-এ। `main`-এ সরাসরি push নয়, অন্য কোনো branch-এ যাওয়া নয়। শেষে `git push origin arena/01a0b7f7-school-management-system`।
-- **PR:** পরিবর্তন থাকলে ওই branch থেকেই PR খুলবে (`gh pr create --base main`), কিন্তু **owner-এর অনুমোদন ছাড়া merge করবে না**। PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে।
+- **branch:** সব কাজ চলমান সেশন branch-এ করবে (অন্য কোনো branch-এ যাওয়া নয়; `main`-এ সরাসরি `git push` না করে PR-এর মাধ্যমে `main`-এ মার্জ করবে)। শেষে `git push origin <current-branch>`।
+- **PR ও `main`-এ মার্জ:** পরিবর্তন থাকলে ওই সেশন branch থেকেই PR খুলবে (`gh pr create --base main`), PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে, এবং **কাজ ও যাচাই (লোকাল টেস্ট/check ও CI) শেষ হলে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 - **SSC Registration / BoardResult:** পুনরুদ্ধার করা যাবে না (migration 0035 irreversible); `RetiredBoardFeatureTests` pass থাকবে।
 - **live/production:** production DB, live Render, credentials, S3/bucket, cron — কিছুই ছোঁয়া বা সক্রিয় করা যাবে না। কোনো password/token chat-এ চাওয়া বা লেখা যাবে না (owner নিজে Render env-এ দেবেন)।
 - **git:** `reset --hard`, `git clean`, force-push নয়। pre-existing uncommitted change স্পর্শ করা যাবে না। commit ছোট ও বর্ণনামূলক।
@@ -2839,13 +2841,13 @@ node --test students/js/*.test.js
 - কোনো কমান্ড fail করলে লুকাবে না — root cause-সহ লিখবে এবং সেশন বন্ধ করার আগে ঠিক করার চেষ্টা করবে; না পারলে স্ট্যাটাস **🟡 আংশিক**।
 - **CI:** PR-এ `.github/workflows/tests.yml` (sqlite + postgres:16 + Node) pass হতে হবে; `gh pr checks <PR>` দিয়ে যাচাই করে ফল PROGRESS.md-এ লিখবে।
 
-## ৬. commit, push ও PR
+## ৬. commit, push, PR ও `main`-এ merge
 
 - প্রতিটি কারণের জন্য ছোট commit; message-এ session ID (যেমন `AT-02: <সংক্ষিপ্ত>`)।
 - `git add` করার আগে `git status` দিয়ে নিশ্চিত হবে যে `.env`/`db.sqlite3`/`media/`/`backups/` ঢুকছে না।
-- `git push origin arena/01a0b7f7-school-management-system`।
-- `gh pr create --base main --head arena/01a0b7f7-school-management-system` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
-- merge করবে না (owner অনুমোদন সাপেক্ষে)।
+- `git push origin <current-branch>`।
+- `gh pr create --base main --head <current-branch>` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
+- ডক ও `PROGRESS.md` আপডেটসহ সব লোকাল টেস্ট/check এবং PR-এর CI checks (`gh pr checks <PR>`) সবুজ হলে **কাজ শেষে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 
 ## ৭. ডক ও ট্র্যাকার আপডেট (এই সেশনের অবিচ্ছেদ্য অংশ)
 
@@ -2891,7 +2893,7 @@ _বিভাগ: Employee · ধরন: যাচাই + উন্নয়ন
 ```
 ✔ শেষ হয়েছে: প্রম্পট ২৫ / ২৮ (prompt 25/28) — সেশন EM-01 → <✅ সম্পন্ন / 🟡 আংশিক / ⛔ ব্লকড>
    প্রমাণ: <ফোকাসড টেস্ট> · পূর্ণ suite <n> Django + <m> Node · check <result>
-   Commit: <sha> · PR: #<n> (<state>) · ডক আপডেট: <files>
+   Commit: <sha> · PR: #<n> (MERGED) · ডক আপডেট: <files>
    পরের প্রম্পট: প্রম্পট ২৬ / ২৮ (EM-02 — Leave) — এক লাইনে কী বাকি
 ```
 
@@ -2924,8 +2926,8 @@ _বিভাগ: Employee · ধরন: যাচাই + উন্নয়ন
 
 ## ৪. সীমা ও নিয়ম (সব প্রম্পটে প্রযোজ্য)
 
-- **branch:** সব কাজ `arena/01a0b7f7-school-management-system`-এ। `main`-এ সরাসরি push নয়, অন্য কোনো branch-এ যাওয়া নয়। শেষে `git push origin arena/01a0b7f7-school-management-system`।
-- **PR:** পরিবর্তন থাকলে ওই branch থেকেই PR খুলবে (`gh pr create --base main`), কিন্তু **owner-এর অনুমোদন ছাড়া merge করবে না**। PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে।
+- **branch:** সব কাজ চলমান সেশন branch-এ করবে (অন্য কোনো branch-এ যাওয়া নয়; `main`-এ সরাসরি `git push` না করে PR-এর মাধ্যমে `main`-এ মার্জ করবে)। শেষে `git push origin <current-branch>`।
+- **PR ও `main`-এ মার্জ:** পরিবর্তন থাকলে ওই সেশন branch থেকেই PR খুলবে (`gh pr create --base main`), PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে, এবং **কাজ ও যাচাই (লোকাল টেস্ট/check ও CI) শেষ হলে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 - **SSC Registration / BoardResult:** পুনরুদ্ধার করা যাবে না (migration 0035 irreversible); `RetiredBoardFeatureTests` pass থাকবে।
 - **live/production:** production DB, live Render, credentials, S3/bucket, cron — কিছুই ছোঁয়া বা সক্রিয় করা যাবে না। কোনো password/token chat-এ চাওয়া বা লেখা যাবে না (owner নিজে Render env-এ দেবেন)।
 - **git:** `reset --hard`, `git clean`, force-push নয়। pre-existing uncommitted change স্পর্শ করা যাবে না। commit ছোট ও বর্ণনামূলক।
@@ -2962,13 +2964,13 @@ node --test students/js/*.test.js
 - কোনো কমান্ড fail করলে লুকাবে না — root cause-সহ লিখবে এবং সেশন বন্ধ করার আগে ঠিক করার চেষ্টা করবে; না পারলে স্ট্যাটাস **🟡 আংশিক**।
 - **CI:** PR-এ `.github/workflows/tests.yml` (sqlite + postgres:16 + Node) pass হতে হবে; `gh pr checks <PR>` দিয়ে যাচাই করে ফল PROGRESS.md-এ লিখবে।
 
-## ৬. commit, push ও PR
+## ৬. commit, push, PR ও `main`-এ merge
 
 - প্রতিটি কারণের জন্য ছোট commit; message-এ session ID (যেমন `EM-01: <সংক্ষিপ্ত>`)।
 - `git add` করার আগে `git status` দিয়ে নিশ্চিত হবে যে `.env`/`db.sqlite3`/`media/`/`backups/` ঢুকছে না।
-- `git push origin arena/01a0b7f7-school-management-system`।
-- `gh pr create --base main --head arena/01a0b7f7-school-management-system` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
-- merge করবে না (owner অনুমোদন সাপেক্ষে)।
+- `git push origin <current-branch>`।
+- `gh pr create --base main --head <current-branch>` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
+- ডক ও `PROGRESS.md` আপডেটসহ সব লোকাল টেস্ট/check এবং PR-এর CI checks (`gh pr checks <PR>`) সবুজ হলে **কাজ শেষে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 
 ## ৭. ডক ও ট্র্যাকার আপডেট (এই সেশনের অবিচ্ছেদ্য অংশ)
 
@@ -3014,7 +3016,7 @@ _বিভাগ: Employee · ধরন: শর্তসাপেক্ষ (owne
 ```
 ✔ শেষ হয়েছে: প্রম্পট ২৬ / ২৮ (prompt 26/28) — সেশন EM-02 → <✅ সম্পন্ন / 🟡 আংশিক / ⛔ ব্লকড>
    প্রমাণ: <ফোকাসড টেস্ট> · পূর্ণ suite <n> Django + <m> Node · check <result>
-   Commit: <sha> · PR: #<n> (<state>) · ডক আপডেট: <files>
+   Commit: <sha> · PR: #<n> (MERGED) · ডক আপডেট: <files>
    পরের প্রম্পট: প্রম্পট ২৭ / ২৮ (EM-03 — Payroll controls) — এক লাইনে কী বাকি
 ```
 
@@ -3046,8 +3048,8 @@ _বিভাগ: Employee · ধরন: শর্তসাপেক্ষ (owne
 
 ## ৪. সীমা ও নিয়ম (সব প্রম্পটে প্রযোজ্য)
 
-- **branch:** সব কাজ `arena/01a0b7f7-school-management-system`-এ। `main`-এ সরাসরি push নয়, অন্য কোনো branch-এ যাওয়া নয়। শেষে `git push origin arena/01a0b7f7-school-management-system`।
-- **PR:** পরিবর্তন থাকলে ওই branch থেকেই PR খুলবে (`gh pr create --base main`), কিন্তু **owner-এর অনুমোদন ছাড়া merge করবে না**। PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে।
+- **branch:** সব কাজ চলমান সেশন branch-এ করবে (অন্য কোনো branch-এ যাওয়া নয়; `main`-এ সরাসরি `git push` না করে PR-এর মাধ্যমে `main`-এ মার্জ করবে)। শেষে `git push origin <current-branch>`।
+- **PR ও `main`-এ মার্জ:** পরিবর্তন থাকলে ওই সেশন branch থেকেই PR খুলবে (`gh pr create --base main`), PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে, এবং **কাজ ও যাচাই (লোকাল টেস্ট/check ও CI) শেষ হলে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 - **SSC Registration / BoardResult:** পুনরুদ্ধার করা যাবে না (migration 0035 irreversible); `RetiredBoardFeatureTests` pass থাকবে।
 - **live/production:** production DB, live Render, credentials, S3/bucket, cron — কিছুই ছোঁয়া বা সক্রিয় করা যাবে না। কোনো password/token chat-এ চাওয়া বা লেখা যাবে না (owner নিজে Render env-এ দেবেন)।
 - **git:** `reset --hard`, `git clean`, force-push নয়। pre-existing uncommitted change স্পর্শ করা যাবে না। commit ছোট ও বর্ণনামূলক।
@@ -3083,13 +3085,13 @@ node --test students/js/*.test.js
 - কোনো কমান্ড fail করলে লুকাবে না — root cause-সহ লিখবে এবং সেশন বন্ধ করার আগে ঠিক করার চেষ্টা করবে; না পারলে স্ট্যাটাস **🟡 আংশিক**।
 - **CI:** PR-এ `.github/workflows/tests.yml` (sqlite + postgres:16 + Node) pass হতে হবে; `gh pr checks <PR>` দিয়ে যাচাই করে ফল PROGRESS.md-এ লিখবে।
 
-## ৬. commit, push ও PR
+## ৬. commit, push, PR ও `main`-এ merge
 
 - প্রতিটি কারণের জন্য ছোট commit; message-এ session ID (যেমন `EM-02: <সংক্ষিপ্ত>`)।
 - `git add` করার আগে `git status` দিয়ে নিশ্চিত হবে যে `.env`/`db.sqlite3`/`media/`/`backups/` ঢুকছে না।
-- `git push origin arena/01a0b7f7-school-management-system`।
-- `gh pr create --base main --head arena/01a0b7f7-school-management-system` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
-- merge করবে না (owner অনুমোদন সাপেক্ষে)।
+- `git push origin <current-branch>`।
+- `gh pr create --base main --head <current-branch>` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
+- ডক ও `PROGRESS.md` আপডেটসহ সব লোকাল টেস্ট/check এবং PR-এর CI checks (`gh pr checks <PR>`) সবুজ হলে **কাজ শেষে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 
 ## ৭. ডক ও ট্র্যাকার আপডেট (এই সেশনের অবিচ্ছেদ্য অংশ)
 
@@ -3138,7 +3140,7 @@ _বিভাগ: Employee · ধরন: যাচাই + উন্নয়ন
 ```
 ✔ শেষ হয়েছে: প্রম্পট ২৭ / ২৮ (prompt 27/28) — সেশন EM-03 → <✅ সম্পন্ন / 🟡 আংশিক / ⛔ ব্লকড>
    প্রমাণ: <ফোকাসড টেস্ট> · পূর্ণ suite <n> Django + <m> Node · check <result>
-   Commit: <sha> · PR: #<n> (<state>) · ডক আপডেট: <files>
+   Commit: <sha> · PR: #<n> (MERGED) · ডক আপডেট: <files>
    পরের প্রম্পট: প্রম্পট ২৮ / ২৮ (FN-01 — পুরো release পরীক্ষা ও নির্দেশিকা) — এক লাইনে কী বাকি
 ```
 
@@ -3170,8 +3172,8 @@ _বিভাগ: Employee · ধরন: যাচাই + উন্নয়ন
 
 ## ৪. সীমা ও নিয়ম (সব প্রম্পটে প্রযোজ্য)
 
-- **branch:** সব কাজ `arena/01a0b7f7-school-management-system`-এ। `main`-এ সরাসরি push নয়, অন্য কোনো branch-এ যাওয়া নয়। শেষে `git push origin arena/01a0b7f7-school-management-system`।
-- **PR:** পরিবর্তন থাকলে ওই branch থেকেই PR খুলবে (`gh pr create --base main`), কিন্তু **owner-এর অনুমোদন ছাড়া merge করবে না**। PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে।
+- **branch:** সব কাজ চলমান সেশন branch-এ করবে (অন্য কোনো branch-এ যাওয়া নয়; `main`-এ সরাসরি `git push` না করে PR-এর মাধ্যমে `main`-এ মার্জ করবে)। শেষে `git push origin <current-branch>`।
+- **PR ও `main`-এ মার্জ:** পরিবর্তন থাকলে ওই সেশন branch থেকেই PR খুলবে (`gh pr create --base main`), PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে, এবং **কাজ ও যাচাই (লোকাল টেস্ট/check ও CI) শেষ হলে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 - **SSC Registration / BoardResult:** পুনরুদ্ধার করা যাবে না (migration 0035 irreversible); `RetiredBoardFeatureTests` pass থাকবে।
 - **live/production:** production DB, live Render, credentials, S3/bucket, cron — কিছুই ছোঁয়া বা সক্রিয় করা যাবে না। কোনো password/token chat-এ চাওয়া বা লেখা যাবে না (owner নিজে Render env-এ দেবেন)।
 - **git:** `reset --hard`, `git clean`, force-push নয়। pre-existing uncommitted change স্পর্শ করা যাবে না। commit ছোট ও বর্ণনামূলক।
@@ -3208,13 +3210,13 @@ node --test students/js/*.test.js
 - কোনো কমান্ড fail করলে লুকাবে না — root cause-সহ লিখবে এবং সেশন বন্ধ করার আগে ঠিক করার চেষ্টা করবে; না পারলে স্ট্যাটাস **🟡 আংশিক**।
 - **CI:** PR-এ `.github/workflows/tests.yml` (sqlite + postgres:16 + Node) pass হতে হবে; `gh pr checks <PR>` দিয়ে যাচাই করে ফল PROGRESS.md-এ লিখবে।
 
-## ৬. commit, push ও PR
+## ৬. commit, push, PR ও `main`-এ merge
 
 - প্রতিটি কারণের জন্য ছোট commit; message-এ session ID (যেমন `EM-03: <সংক্ষিপ্ত>`)।
 - `git add` করার আগে `git status` দিয়ে নিশ্চিত হবে যে `.env`/`db.sqlite3`/`media/`/`backups/` ঢুকছে না।
-- `git push origin arena/01a0b7f7-school-management-system`।
-- `gh pr create --base main --head arena/01a0b7f7-school-management-system` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
-- merge করবে না (owner অনুমোদন সাপেক্ষে)।
+- `git push origin <current-branch>`।
+- `gh pr create --base main --head <current-branch>` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
+- ডক ও `PROGRESS.md` আপডেটসহ সব লোকাল টেস্ট/check এবং PR-এর CI checks (`gh pr checks <PR>`) সবুজ হলে **কাজ শেষে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 
 ## ৭. ডক ও ট্র্যাকার আপডেট (এই সেশনের অবিচ্ছেদ্য অংশ)
 
@@ -3261,7 +3263,7 @@ _বিভাগ: সমাপনী · ধরন: যাচাই · নির�
 ```
 ✔ শেষ হয়েছে: প্রম্পট ২৮ / ২৮ (prompt 28/28) — সেশন FN-01 → <✅ সম্পন্ন / 🟡 আংশিক / ⛔ ব্লকড>
    প্রমাণ: <ফোকাসড টেস্ট> · পূর্ণ suite <n> Django + <m> Node · check <result>
-   Commit: <sha> · PR: #<n> (<state>) · ডক আপডেট: <files>
+   Commit: <sha> · PR: #<n> (MERGED) · ডক আপডেট: <files>
    পরের প্রম্পট: প্রম্পট — / ২৮ (—) — এক লাইনে কী বাকি
 ```
 
@@ -3279,7 +3281,7 @@ _বিভাগ: সমাপনী · ধরন: যাচাই · নির�
 - (গ) **Upgrade path drill**: পূর্ববর্তী release-এর DB snapshot (ডিসপোজেবল কপি) → `migrate` → পূর্ণ suite/pass; backup+restore drill-এর সর্বশেষ প্রমাণ সংযুক্ত।
 - (ঘ) **Security dark-spot checklist**: isolation matrix (সব read/write/export/print/API), upload limits, rate limits/lockout, headers/cookies, DEBUG leak, repo-তে secret/PII নেই, `git grep` দিয়ে প্রমাণ।
 - (ঙ) **Docs consistency audit**: README, PROJECT_STATUS, TASK_BACKLOG, WORK_TRACKER, HANDOFF, prompts PROGRESS — সবাই একই যাচাই করা অবস্থা বলে; কোনো পুরোনো/ভুল দাবি নেই; প্রতিটি দাবির পাশে প্রমাণ।
-- (চ) **Owner runbook**: release day-এর ধাপ (backup → owner PR অনুমোদন/merge → Render deploy → live check তালিকা → rollback plan) সহ `docs/RELEASE_CHECKLIST.md`; যেখানে live যাচাই দরকার সেখানে exact steps (concrete URL/command/env var)।
+- (চ) **Owner runbook**: release day-এর ধাপ (backup → PR `main`-এ merge → Render deploy → live check তালিকা → rollback plan) সহ `docs/RELEASE_CHECKLIST.md`; যেখানে live যাচাই দরকার সেখানে exact steps (concrete URL/command/env var)।
 - (ছ) **Risk register**: খোলা decision/ঝুঁকি (i18n, legacy drop, SEC-FU-*, owner-only live items) এক টেবিলে।
 - (জ) শেষে পুরো ২৮-প্রম্পট ledger-এর সাপেক্ষে চূড়ান্ত স্ট্যাটাস: কোনটি ✅, কোনটি 🟡, কোনটি ⛔ — এবং release go/no-go সুপারিশ।
 
@@ -3295,8 +3297,8 @@ _বিভাগ: সমাপনী · ধরন: যাচাই · নির�
 
 ## ৪. সীমা ও নিয়ম (সব প্রম্পটে প্রযোজ্য)
 
-- **branch:** সব কাজ `arena/01a0b7f7-school-management-system`-এ। `main`-এ সরাসরি push নয়, অন্য কোনো branch-এ যাওয়া নয়। শেষে `git push origin arena/01a0b7f7-school-management-system`।
-- **PR:** পরিবর্তন থাকলে ওই branch থেকেই PR খুলবে (`gh pr create --base main`), কিন্তু **owner-এর অনুমোদন ছাড়া merge করবে না**। PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে।
+- **branch:** সব কাজ চলমান সেশন branch-এ করবে (অন্য কোনো branch-এ যাওয়া নয়; `main`-এ সরাসরি `git push` না করে PR-এর মাধ্যমে `main`-এ মার্জ করবে)। শেষে `git push origin <current-branch>`।
+- **PR ও `main`-এ মার্জ:** পরিবর্তন থাকলে ওই সেশন branch থেকেই PR খুলবে (`gh pr create --base main`), PR বিবরণে যাচাই করা অবস্থা, যাচাই না হওয়া অংশ ও ঝুঁকি আলাদা করে লিখবে, এবং **কাজ ও যাচাই (লোকাল টেস্ট/check ও CI) শেষ হলে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 - **SSC Registration / BoardResult:** পুনরুদ্ধার করা যাবে না (migration 0035 irreversible); `RetiredBoardFeatureTests` pass থাকবে।
 - **live/production:** production DB, live Render, credentials, S3/bucket, cron — কিছুই ছোঁয়া বা সক্রিয় করা যাবে না। কোনো password/token chat-এ চাওয়া বা লেখা যাবে না (owner নিজে Render env-এ দেবেন)।
 - **git:** `reset --hard`, `git clean`, force-push নয়। pre-existing uncommitted change স্পর্শ করা যাবে না। commit ছোট ও বর্ণনামূলক।
@@ -3332,13 +3334,13 @@ python manage.py makemigrations --check
 - কোনো কমান্ড fail করলে লুকাবে না — root cause-সহ লিখবে এবং সেশন বন্ধ করার আগে ঠিক করার চেষ্টা করবে; না পারলে স্ট্যাটাস **🟡 আংশিক**।
 - **CI:** PR-এ `.github/workflows/tests.yml` (sqlite + postgres:16 + Node) pass হতে হবে; `gh pr checks <PR>` দিয়ে যাচাই করে ফল PROGRESS.md-এ লিখবে।
 
-## ৬. commit, push ও PR
+## ৬. commit, push, PR ও `main`-এ merge
 
 - প্রতিটি কারণের জন্য ছোট commit; message-এ session ID (যেমন `FN-01: <সংক্ষিপ্ত>`)।
 - `git add` করার আগে `git status` দিয়ে নিশ্চিত হবে যে `.env`/`db.sqlite3`/`media/`/`backups/` ঢুকছে না।
-- `git push origin arena/01a0b7f7-school-management-system`।
-- `gh pr create --base main --head arena/01a0b7f7-school-management-system` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
-- merge করবে না (owner অনুমোদন সাপেক্ষে)।
+- `git push origin <current-branch>`।
+- `gh pr create --base main --head <current-branch>` — title-এ session ID, body-তে: কী বদলেছে · কী যাচাই হয়েছে · কী যাচাই হয়নি · owner-এর করণীয়।
+- ডক ও `PROGRESS.md` আপডেটসহ সব লোকাল টেস্ট/check এবং PR-এর CI checks (`gh pr checks <PR>`) সবুজ হলে **কাজ শেষে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 
 ## ৭. ডক ও ট্র্যাকার আপডেট (এই সেশনের অবিচ্ছেদ্য অংশ)
 

@@ -534,14 +534,14 @@ def build_pdf(prompts: list[dict], font_dir: Path, outfile: Path, covered: set[i
     pdf.pdf.set_text_color(0, 0, 0)
     pdf.pdf.set_xy(MARGIN, 78)
     pdf.write_paragraph([[( "এই PDF-এ ২৮টি ক্রমিক প্রম্পট আছে — প্রতিটি prompt কপি করে এজেন্টকে দিন, "
-                            "সেশন শেষে এজেন্ট docs/prompts/PROGRESS.md-এ নিজের সারি আপডেট করবে।", "" )]], 10.5, 6.0)
+                            "সেশন শেষে এজেন্ট docs/prompts/PROGRESS.md আপডেট করে PR খুলে main-এ merge করবে।", "" )]], 10.5, 6.0)
     pdf.pdf.ln(2)
     pdf.write_paragraph([[( "ক্রম: ০১ (সেশন ০০ যাচাই) → EX-01…EX-07 → OF-01…OF-08 → DB-01…DB-06 → "
                             "AT-01…AT-02 → EM-01…EM-03 → FN-01", "" )]], 10.5, 6.0)
     pdf.pdf.ln(4)
     pdf.pdf.set_font("bn", "B", 11)
     pdf.pdf.multi_cell(0, 6.4, f"মোট পৃষ্ঠা: {total} · প্রম্পট: {len(prompts)}টি · "
-                               f"branch: arena/01a0b7f7-school-management-system · base: f64194a")
+                               f"চলমান সেশন branch → কাজ শেষে PR খুলে main-এ merge")
 
     # index
     pdf.pdf.add_page()
@@ -652,7 +652,7 @@ def build_docx(prompts: list[dict], outfile: Path, combined: bool = True):
                                  "DB-01…DB-06 · AT-01…AT-02 · EM-01…EM-03 · FN-01)"),
                      BN_FONT, 12, color=GREY)
         meta = doc.add_paragraph()
-        set_run_font(meta.add_run("branch: arena/01a0b7f7-school-management-system · base: f64194a · "
+        set_run_font(meta.add_run("চলমান সেশন branch → কাজ শেষে PR খুলে main-এ merge · "
                                   "ledger: docs/prompts/PROGRESS.md"), BN_FONT, 9, color=GREY)
 
         doc.add_paragraph()
@@ -798,24 +798,27 @@ KICKOFF = """▶ নতুন সেশন — প্রম্পট __NNB__ / �
    ---
 ৪. এরপর prompt-এর §০ অনুযায়ী শুরু করো — প্রথম লাইনে স্ট্যাটাস ব্লক:
    `▶ চলছে: প্রম্পট __NN__ / ২৮ (prompt __NN__/28) — সেশন __SID__ · ...`
-   এবং prompt-এর §৩–§৯ হুবহু মানো (ধাপ, টেস্ট কমান্ড, PR+CI, ডক/ledger আপডেট, আউটপুট ফরম্যাট)।
+   এবং prompt-এর §৩–§৯ হুবহু মানো (ধাপ, টেস্ট কমান্ড, PR+CI ও `main`-এ merge, ডক/ledger আপডেট, আউটপুট ফরম্যাট)।
 ৫. শেষে: `docs/prompts/PROGRESS.md`-এ প্রম্পট __NNB__-এর সারি আপডেট (স্ট্যাটাস · তারিখ · commit · PR ·
-   টেস্ট সংখ্যা) + `docs/prompts/reports/__SID__.md` লিখো + `✔ শেষ হয়েছে: প্রম্পট __NNB__ / ২৮ …` ব্লক দেখাও।
-৬. নিষেধ (prompt-এর §৪-এ বিস্তারিত): branch `arena/01a0b7f7-school-management-system` ছাড়া অন্য কোথাও নয় ·
-   `main`-এ push নয় · owner অনুমোদন ছাড়া merge নয় · production DB/live Render/credential ছোঁবা না ·
+   টেস্ট সংখ্যা) + `docs/prompts/reports/__SID__.md` লিখে commit ও push করো, PR খুলে টেস্ট/CI সবুজ নিশ্চিত করে **কাজ শেষে PR-টি `main`-এ merge করো** (`gh pr merge <PR> --merge`), এবং `✔ শেষ হয়েছে: প্রম্পট __NNB__ / ২৮ …` ব্লক দেখাও।
+৬. নিয়ম ও নিষেধ (prompt-এর §৪-এ বিস্তারিত): চলমান সেশন branch ছাড়া অন্য branch-এ সুইচ নয় ·
+   `main`-এ সরাসরি `git push` নয় (কাজ ও যাচাই শেষে PR খুলে `main`-এ merge করবে) · production DB/live Render/credential ছোঁবা না ·
    SSC Registration পুনরুদ্ধার নয় · migration-এর operations edit নয় · `.env`/`db.sqlite3`/`media/`/`backups/` commit নয়।
+"""
+
+MERGE_PROMPT_TXT = """কাজ ও যাচাই (সংশ্লিষ্ট লোকাল টেস্ট, `python manage.py check`, `python manage.py makemigrations --check --dry-run`, এবং JS টেস্ট) শেষ হলে চলমান সেশন branch-এ commit ও push করে `main`-এর বিপরীতে PR খোলো (`gh pr create --base main`), CI checks সবুজ নিশ্চিত করো (`gh pr checks <PR>`), এবং কাজ শেষে PR-টি `main`-এ merge করে দাও (`gh pr merge <PR> --merge`)।
 """
 
 HANDOFF_INTRO = """# কীভাবে একটি নতুন সেশনে প্রম্পট শুরু করবেন (START-গাইড)
 
-_উদ্দেশ্য: আগের কথোপকথন মনে নেই এমন নতুন agent-সেশনে যেকোনো নম্বরের প্রম্পট ঠিক জায়গা থেকে শুরু করা।_
+_উদ্দেশ্য: আগের কথোপকথন মনে নেই এমন নতুন agent-সেশনে যেকোনো নম্বরের প্রম্পট ঠিক জায়গা থেকে শুরু করা এবং কাজ শেষে স্বয়ংক্রিয়ভাবে `main`-এ merge সম্পন্ন করা।_
 
 ## ১. মাত্র দুইটি জিনিস পাঠাবেন
 
 1. **START-ব্লক** — `docs/prompts/copy-paste/kickoff/prompt-<NN>-START.txt` (সংখ্যা-ভরা, তৈরি করা)। জেনেরিক সংস্করণ §৩-এ।
-2. **প্রম্পট ফাইল** — `docs/prompts/copy-paste/prompt-<NN>-*.txt` (বা `docs/prompts/prompt-<NN>-*.md`) — এটাই কাজের স্পেক: চাহিদা, ধাপ, সীমা, টেস্ট কমান্ড, PR+CI, ডক আপডেট, owner-প্রশ্ন।
+2. **প্রম্পট ফাইল** — `docs/prompts/copy-paste/prompt-<NN>-*.txt` (বা `docs/prompts/prompt-<NN>-*.md`) — এটাই কাজের স্পেক: চাহিদা, ধাপ, সীমা, টেস্ট কমান্ড, PR+CI ও `main`-এ merge, ডক আপডেট, owner-প্রশ্ন।
 
-> ব্যস। আর কিছু লিখতে/বুঝিয়ে দিতে হয় না — বাকি সব **repo-তেই আছে**, এজেন্ট নিজে পড়ে ও যাচাই করে।
+> ব্যস। আর কিছু লিখতে/বুঝিয়ে দিতে হয় না — বাকি সব **repo-তেই আছে** (`AGENTS.md` সহ), এজেন্ট নিজে পড়ে, যাচাই করে ও কাজ শেষে `main`-এ merge করে।
 
 ## ২. কেন এতটুকুই যথেষ্ট (তিন-ভাগের চুক্তি)
 
@@ -852,7 +855,7 @@ __P04__
 1. এজেন্ট `PROGRESS.md` পড়ে দেখবে প্রম্পট ০১–০৩-এর অবস্থা; `git log` দিয়ে commit মিলিয়ে নেবে।
 2. `reports/০০.md`, `reports/EX-01.md`, `reports/EX-02.md` পড়ে বুঝবে আগের সেশনে কী বদলেছে (আপনার লিখে দেওয়ার দরকার নেই)।
 3. prompt-০৪-এর §০ স্ট্যাটাস ব্লক দিয়ে শুরু করবে, §৩ ধাপ ধরে কাজ করবে, §৫-এর কমান্ড চালাবে।
-4. শেষে `PROGRESS.md`-এ প্রম্পট ০৪-এর সারি + `reports/EX-03.md` + PR আপডেট করে `✔ শেষ হয়েছে…` ব্লক দেখাবে।
+4. শেষে `PROGRESS.md`-এ প্রম্পট ০৪-এর সারি + `reports/EX-03.md` আপডেট করে PR খুলবে, টেস্ট ও CI সবুজ হলে **কাজ শেষে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`), এবং `✔ শেষ হয়েছে…` ব্লক দেখাবে।
 
 ## ৭. যদি আগের প্রম্পট শেষ না থাকে / আংশিক থাকে
 
@@ -860,14 +863,20 @@ __P04__
 - **আগের প্রম্পট আংশিক/ব্লকড:** আগে সেটিই শেষ করুন, নাহলে এই প্রম্পটের নির্ভরতা ভাঙবে। (নাহলে START-ব্লকের owner-সিদ্ধান্তে লিখে দিন “০৩ আংশিক; বাকি ছিল X — সেটা এড়িয়ে এগোও” এবং ঝুঁকি মেনে নিন।)
 - **জরুরি কিছু জানাতে চান (নীতি, সংখ্যা, নাম):** START-ব্লকের ৩ নম্বর ধাপের ফাঁকা ঘরে ২–৪ লাইন লিখুন।
 
-## ৮. সর্বনিম্ন নিরাপদ এক-লাইন (যদি পুরো START ব্লক না পাঠাতে চান)
+## ৮. সর্বনিম্ন নিরাপদ এক-লাইন ও সাধারণ কাজের শেষে `main`-এ মার্জ প্রম্পট
 
 পুরো START ব্লকের বদলে অন্তত এই এক লাইনটি লিখুন (এতে ঝুঁকি সবচেয়ে কম):
 
 ```text
 docs/prompts/prompt-04-*.md পড়ে তার §০–§৯ হুবহু মানো। আগে docs/prompts/PROGRESS.md ও
 docs/prompts/reports/EX-02.md পড়ে যাচাই করো প্রম্পট ০১–০৩ আসলে শেষ কি না (না হলে শুরু কোরো না, জানাও)।
-owner-সিদ্ধান্ত: <থাকলে>। শেষে PROGRESS.md + reports/EX-03.md আপডেট করে স্ট্যাটাস ব্লক দেখাও।
+owner-সিদ্ধান্ত: <থাকলে>। শেষে PROGRESS.md + reports/EX-03.md আপডেট করে PR খুলে টেস্ট/CI সবুজ হলে `main`-এ merge করো (`gh pr merge <PR> --merge`) এবং স্ট্যাটাস ব্লক দেখাও।
+```
+
+আর ২৮ প্রম্পটের বাইরে যেকোনো সাধারণ কাজের শেষে `main`-এ মার্জ নিশ্চিত করার রেডি কপি-পেস্ট প্রম্পট (`docs/prompts/copy-paste/MERGE_TO_MAIN_PROMPT.txt`; তাছাড়া `AGENTS.md`-এ স্থায়ী নিয়ম হিসেবেও সেট করা আছে):
+
+```text
+কাজ ও যাচাই (সংশ্লিষ্ট লোকাল টেস্ট, `python manage.py check`, `python manage.py makemigrations --check --dry-run`, এবং JS টেস্ট) শেষ হলে চলমান সেশন branch-এ commit ও push করে `main`-এর বিপরীতে PR খোলো (`gh pr create --base main`), CI checks সবুজ নিশ্চিত করো (`gh pr checks <PR>`), এবং কাজ শেষে PR-টি `main`-এ merge করে দাও (`gh pr merge <PR> --merge`)।
 ```
 
 **কেন পুরো ব্লক ভালো:** শুধু "প্রম্পট ৪ পড়ে কাজ কর" লিখলে এজেন্ট ফাইল খুঁজে পেলেও (ক) আগের প্রম্পট শেষ কি না
@@ -877,7 +886,7 @@ owner-সিদ্ধান্ত: <থাকলে>। শেষে PROGRESS.md
 
 - আগের নির্ভরতা ✅ নয় বা commit অনুপস্থিত → **শুরু করবে না**, জানাবে।
 - owner-সিদ্ধান্ত ছাড়া কিছু "ধরে নেওয়া" নিষেধ → প্রশ্ন করবে।
-- টেস্ট fail / CI fail → স্ট্যাটাস 🟡, লুকাবে না।
+- টেস্ট fail / CI fail → স্ট্যাটাস 🟡, লুকাবে না (লাল অবস্থায় `main`-এ merge করবে না)।
 """
 
 
@@ -991,12 +1000,23 @@ def main():
                                                    encoding="utf-8")
         parts = ["ALL PROMPTS — ২৮টি সেশন (এক ফাইলে, ক্রমানুসারে)\n",
                  "প্রতিটি prompt আলাদা করে এজেন্টকে দিন। সেশন শেষে এজেন্ট "
-                 "docs/prompts/PROGRESS.md-এ নিজের সারি আপডেট করবে।\n"]
+                 "docs/prompts/PROGRESS.md আপডেট করে PR খুলে main-এ merge করবে।\n"]
+        md_parts = [
+            "# ALL PROMPTS — ২৮টি সেশন (এক ফাইলে, ক্রমানুসারে)\n"
+            "_এই ফাইলটি `docs/prompts/prompt-01…28-*.md` থেকে তৈরি; প্রতিটি prompt আলাদা ফাইল হিসেবেও আছে।_\n"
+            "**ক্রম:** ০১ (সেশন ০০ যাচাই) → EX-01…EX-07 → OF-01…OF-08 → DB-01…DB-06 → AT-01…AT-02 → EM-01…EM-03 → FN-01।\n"
+            "প্রতিটি prompt আলাদা করে এজেন্টকে দিন; সেশন শেষে এজেন্ট `PROGRESS.md` আপডেট করে PR খুলে `main`-এ merge করবে।\n"
+        ]
         for path in sorted(root.glob("prompt-*.md")):
+            body = path.read_text(encoding="utf-8").rstrip() + "\n"
             parts.append("\n\n" + "=" * 90 + "\n\n")
-            parts.append(path.read_text(encoding="utf-8").rstrip() + "\n")
+            parts.append(body)
+            md_parts.append("\n\n---\n\n")
+            md_parts.append(body)
         (cp / "ALL_PROMPTS.txt").write_text("".join(parts), encoding="utf-8")
-        print("copy-paste txt written (28 + ALL_PROMPTS.txt)")
+        (cp / "MERGE_TO_MAIN_PROMPT.txt").write_text(MERGE_PROMPT_TXT, encoding="utf-8")
+        (root / "ALL_PROMPTS.md").write_text("".join(md_parts), encoding="utf-8")
+        print("copy-paste txt + ALL_PROMPTS.md + MERGE_TO_MAIN_PROMPT.txt written")
         build_handoff(prompts, root, cp)
 
 

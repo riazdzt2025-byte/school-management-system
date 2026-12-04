@@ -13,6 +13,7 @@ _তৈরি: ২০২৬-০৯-১৯ · branch `arena/01a0b7f7-school-manag
 | **২৮টি প্রম্পটের ক্লিকযোগ্য লিংক** (md · কপি-টেক্সট · START · Word) | `docs/prompts/LINKS.md` — অথবা GitHub: [`LINKS.md`](https://github.com/riazdzt2025-byte/school-management-system/blob/main/docs/prompts/LINKS.md) |
 | কোন প্রম্পট চলছে/শেষ | `docs/prompts/PROGRESS.md` |
 | নতুন সেশনে শুরু (মাত্র ২টি জিনিস) | `docs/prompts/HANDOFF-START.md` |
+| সাধারণ কাজের শেষে `main`-এ মার্জ করার প্রম্পট | `docs/prompts/copy-paste/MERGE_TO_MAIN_PROMPT.txt` (স্থায়ী এজেন্ট নিয়ম: `AGENTS.md`) |
 | নম্বর/সেশন/শব্দ দিয়ে প্রম্পট বের করা (এজেন্ট বা টার্মিনাল) | `python3 scripts/show_prompt.py 4` (বা `EX-03`, `gpa`) |
 | লিংক তালিকা হালনাগাদ (merge-এর পরে `main`) | `python3 scripts/prompt_links.py --branch main` |
 | **লোকালি নামানো (git বা git ছাড়া)** | `git checkout main && git pull` (✅ PR #34 merge হয়েছে) · `bash scripts/fetch_prompts.sh main` → `./prompts-bundle/docs/prompts/…` · ZIP: [main archive](https://github.com/riazdzt2025-byte/school-management-system/archive/refs/heads/main.zip) |
@@ -30,7 +31,7 @@ _তৈরি: ২০২৬-০৯-১৯ · branch `arena/01a0b7f7-school-manag
 3. এজেন্ট উত্তরের **প্রথম লাইনে** লিখবে `▶ চলছে: প্রম্পট ০N / ২৮ …` এবং **শেষে** `✔ শেষ হয়েছে: প্রম্পট ০N / ২৮ …` — এই দুই ব্লক দেখেই বুঝবেন কত নম্বরের prompt চলছে/শেষ হয়েছে।
 4. সেশন শেষ হলে এজেন্ট `PROGRESS.md`-এর নিজের সারি (স্ট্যাটাস/তারিখ/commit/PR/টেস্ট প্রমাণ) আপডেট করবে। **সেটিই স্থায়ী রেকর্ড।**
 5. কোনো সেশন `⛔ ব্লকড (owner decision)` হলে তার decision-অনুরোধপত্র `reports/<সেশন>.md`-এ লেখা থাকবে — সিদ্ধান্ত দিয়ে আবার সেটিই চালাবেন।
-6. সেশন শেষে owner হিসেবে আপনি ঠিক করবেন: PR merge করবেন কি না (এজেন্ট নিজে merge করবে না)।
+6. সেশন শেষে এজেন্ট লোকাল টেস্ট ও PR CI checks সবুজ নিশ্চিত করে **PR খুলে স্বয়ংক্রিয়ভাবে `main`-এ merge করবে** (`gh pr merge <PR> --merge`)।
 
 ## ২. নম্বর, স্ট্যাটাস ও "কত নম্বর চলছে / শেষ"
 
@@ -87,7 +88,7 @@ _তৈরি: ২০২৬-০৯-১৯ · branch `arena/01a0b7f7-school-manag
 
 ## ৪. সাধারণ নিয়ম (প্রতিটি prompt-এ পূর্ণ আকারে আছে)
 
-- সব কাজ **কেবল** `arena/01a0b7f7-school-management-system` branch-এ; `main`-এ push নয়, merge নয় (owner অনুমোদন ছাড়া); অন্য branch নয়।
+- সব কাজ চলমান সেশন branch-এ করবে (অন্য কোনো branch-এ যাওয়া নয়; `main`-এ সরাসরি `git push` নয়); **কাজ ও যাচাই (টেস্ট/CI) শেষে সেশন branch থেকে PR খুলে `main`-এ merge করবে** (`gh pr merge <PR> --merge`)। (`AGENTS.md`-তেও এই স্থায়ী নিয়ম সেট করা আছে।)
 - production DB / live Render / credential / bucket — **কিছুই ছোঁয়া যাবে না**; কোনো password/token chat-এ নয়।
 - SSC Registration / BoardResult পুনরুদ্ধার নিষিদ্ধ (migration 0035 irreversible)।
 - `.env`, `db.sqlite3`, `media/`, `backups/`, `.restore-drill/` কখনো commit নয়; টেস্টে শুধু synthetic ডেটা।

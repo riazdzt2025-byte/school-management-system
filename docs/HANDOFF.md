@@ -1,5 +1,15 @@
 # Handoff — School Management System
 
+## ২০২৬-১২-০৪ · প্রম্পট সংশোধন ও স্থায়ী এজেন্ট মেমোরি: কাজ শেষে `main`-এ মার্জ করার নিয়ম
+
+- **Owner নির্দেশ:** সব প্রম্পটে যেখানে আগে `main`-এ মার্জ নিষেধ ছিল ("owner অনুমোদন ছাড়া merge করবে না" / "merge নয়"), তা পরিবর্তন করে **কাজ ও যাচাই শেষে PR খুলে `main`-এ merge করার নির্দেশ** (`gh pr merge <PR> --merge`) সেট করা এবং স্থায়ী এজেন্ট মেমোরিতে সংরক্ষণ করা।
+- **পরিবর্তিত ফাইলসমূহ:**
+  - `docs/prompts/prompt-01-*.md` … `docs/prompts/prompt-28-*.md` (সব ২৮টি সেশন প্রম্পট, §০/§৩/§৪/§৬/§৮)
+  - `scripts/build_prompt_exports.py` ও `scripts/prompt_links.py` (স্বয়ংক্রিয়ভাবে `ALL_PROMPTS.md` ও `MERGE_TO_MAIN_PROMPT.txt` তৈরিসহ)
+  - পুনর্নির্মিত এক্সপোর্ট ও কপি-পেস্ট ফাইলসমূহ: `docs/prompts/ALL_PROMPTS.md`, `docs/prompts/HANDOFF-START.md`, `docs/prompts/README.md`, `docs/prompts/LINKS.md`, `docs/prompts/copy-paste/ALL_PROMPTS.txt`, `docs/prompts/copy-paste/MERGE_TO_MAIN_PROMPT.txt`, `docs/prompts/copy-paste/prompt-*.txt` (২৮টি), `docs/prompts/copy-paste/kickoff/prompt-*-START.txt` (২৮টি), `docs/prompts/export/School-Prompts-28-BN.pdf`, `docs/prompts/export/School-Prompts-28-BN.docx`, এবং `docs/prompts/export/docx/prompt-*.docx` (২৮টি)
+  - স্থায়ী এজেন্ট মেমোরি ও নির্দেশনা: `AGENTS.md` (নতুন রুট মেমোরি ফাইল), `.github/copilot-instructions.md` (নতুন), `.github/agents/school-system-maintainer.agent.md`, এবং `docs/DEVELOPMENT_GUIDE.md`
+
+---
 ## ২০২৬-১১-০৩ · Remaining backlog completion (AT-01 / AT-02 / EM-01 / EM-03, DB-02/DB-03 verification, FN-01)
 
 - **Branch/base:** `arena/e2d5c9b9-school-management-system` / `9ff07f4` (= `origin/main`, PR #78 merged). The user-referenced branch `arena/1928885f-school-management-system` **does not exist** on the remote (checked `git ls-remote --heads origin` and the GitHub branches API). The remaining backlog was completed on this session branch and merged through a PR.

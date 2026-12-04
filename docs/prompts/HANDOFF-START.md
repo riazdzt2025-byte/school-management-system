@@ -1,13 +1,13 @@
 # কীভাবে একটি নতুন সেশনে প্রম্পট শুরু করবেন (START-গাইড)
 
-_উদ্দেশ্য: আগের কথোপকথন মনে নেই এমন নতুন agent-সেশনে যেকোনো নম্বরের প্রম্পট ঠিক জায়গা থেকে শুরু করা।_
+_উদ্দেশ্য: আগের কথোপকথন মনে নেই এমন নতুন agent-সেশনে যেকোনো নম্বরের প্রম্পট ঠিক জায়গা থেকে শুরু করা এবং কাজ শেষে স্বয়ংক্রিয়ভাবে `main`-এ merge সম্পন্ন করা।_
 
 ## ১. মাত্র দুইটি জিনিস পাঠাবেন
 
 1. **START-ব্লক** — `docs/prompts/copy-paste/kickoff/prompt-<NN>-START.txt` (সংখ্যা-ভরা, তৈরি করা)। জেনেরিক সংস্করণ §৩-এ।
-2. **প্রম্পট ফাইল** — `docs/prompts/copy-paste/prompt-<NN>-*.txt` (বা `docs/prompts/prompt-<NN>-*.md`) — এটাই কাজের স্পেক: চাহিদা, ধাপ, সীমা, টেস্ট কমান্ড, PR+CI, ডক আপডেট, owner-প্রশ্ন।
+2. **প্রম্পট ফাইল** — `docs/prompts/copy-paste/prompt-<NN>-*.txt` (বা `docs/prompts/prompt-<NN>-*.md`) — এটাই কাজের স্পেক: চাহিদা, ধাপ, সীমা, টেস্ট কমান্ড, PR+CI ও `main`-এ merge, ডক আপডেট, owner-প্রশ্ন।
 
-> ব্যস। আর কিছু লিখতে/বুঝিয়ে দিতে হয় না — বাকি সব **repo-তেই আছে**, এজেন্ট নিজে পড়ে ও যাচাই করে।
+> ব্যস। আর কিছু লিখতে/বুঝিয়ে দিতে হয় না — বাকি সব **repo-তেই আছে** (`AGENTS.md` সহ), এজেন্ট নিজে পড়ে, যাচাই করে ও কাজ শেষে `main`-এ merge করে।
 
 ## ২. কেন এতটুকুই যথেষ্ট (তিন-ভাগের চুক্তি)
 
@@ -44,11 +44,11 @@ _উদ্দেশ্য: আগের কথোপকথন মনে নে�
    ---
 ৪. এরপর prompt-এর §০ অনুযায়ী শুরু করো — প্রথম লাইনে স্ট্যাটাস ব্লক:
    `▶ চলছে: প্রম্পট <NN> / ২৮ (prompt <NN>/28) — সেশন <সেশন আইডি> · ...`
-   এবং prompt-এর §৩–§৯ হুবহু মানো (ধাপ, টেস্ট কমান্ড, PR+CI, ডক/ledger আপডেট, আউটপুট ফরম্যাট)।
+   এবং prompt-এর §৩–§৯ হুবহু মানো (ধাপ, টেস্ট কমান্ড, PR+CI ও `main`-এ merge, ডক/ledger আপডেট, আউটপুট ফরম্যাট)।
 ৫. শেষে: `docs/prompts/PROGRESS.md`-এ প্রম্পট <০N>-এর সারি আপডেট (স্ট্যাটাস · তারিখ · commit · PR ·
-   টেস্ট সংখ্যা) + `docs/prompts/reports/<সেশন আইডি>.md` লিখো + `✔ শেষ হয়েছে: প্রম্পট <০N> / ২৮ …` ব্লক দেখাও।
-৬. নিষেধ (prompt-এর §৪-এ বিস্তারিত): branch `arena/01a0b7f7-school-management-system` ছাড়া অন্য কোথাও নয় ·
-   `main`-এ push নয় · owner অনুমোদন ছাড়া merge নয় · production DB/live Render/credential ছোঁবা না ·
+   টেস্ট সংখ্যা) + `docs/prompts/reports/<সেশন আইডি>.md` লিখে commit ও push করো, PR খুলে টেস্ট/CI সবুজ নিশ্চিত করে **কাজ শেষে PR-টি `main`-এ merge করো** (`gh pr merge <PR> --merge`), এবং `✔ শেষ হয়েছে: প্রম্পট <০N> / ২৮ …` ব্লক দেখাও।
+৬. নিয়ম ও নিষেধ (prompt-এর §৪-এ বিস্তারিত): চলমান সেশন branch ছাড়া অন্য branch-এ সুইচ নয় ·
+   `main`-এ সরাসরি `git push` নয় (কাজ ও যাচাই শেষে PR খুলে `main`-এ merge করবে) · production DB/live Render/credential ছোঁবা না ·
    SSC Registration পুনরুদ্ধার নয় · migration-এর operations edit নয় · `.env`/`db.sqlite3`/`media/`/`backups/` commit নয়।
 
 ```
@@ -69,7 +69,7 @@ _উদ্দেশ্য: আগের কথোপকথন মনে নে�
 | 10 | OF-02 | `copy-paste/kickoff/prompt-10-START.txt` | `docs/prompts/reports/OF-01.md` | 2টি |
 | 11 | OF-03 | `copy-paste/kickoff/prompt-11-START.txt` | `docs/prompts/reports/OF-02.md` | 2টি |
 | 12 | OF-04 | `copy-paste/kickoff/prompt-12-START.txt` | `docs/prompts/reports/OF-03.md` | 3টি |
-| 13 | OF-05 | `copy-paste/kickoff/prompt-13-START.txt` | `docs/prompts/reports/OF-04.md` | 3টি |
+| 13 | OF-05 | `copy-paste/kickoff/prompt-13-START.txt` | `docs/prompts/reports/OF-04.md` | 0টি |
 | 14 | OF-06 | `copy-paste/kickoff/prompt-14-START.txt` | `docs/prompts/reports/OF-05.md` | 3টি |
 | 15 | OF-07 | `copy-paste/kickoff/prompt-15-START.txt` | `docs/prompts/reports/OF-06.md` | 3টি |
 | 16 | OF-08 | `copy-paste/kickoff/prompt-16-START.txt` | `docs/prompts/reports/OF-07.md` | 3টি |
@@ -109,11 +109,11 @@ _উদ্দেশ্য: আগের কথোপকথন মনে নে�
    ---
 ৪. এরপর prompt-এর §০ অনুযায়ী শুরু করো — প্রথম লাইনে স্ট্যাটাস ব্লক:
    `▶ চলছে: প্রম্পট 04 / ২৮ (prompt 04/28) — সেশন EX-03 · ...`
-   এবং prompt-এর §৩–§৯ হুবহু মানো (ধাপ, টেস্ট কমান্ড, PR+CI, ডক/ledger আপডেট, আউটপুট ফরম্যাট)।
+   এবং prompt-এর §৩–§৯ হুবহু মানো (ধাপ, টেস্ট কমান্ড, PR+CI ও `main`-এ merge, ডক/ledger আপডেট, আউটপুট ফরম্যাট)।
 ৫. শেষে: `docs/prompts/PROGRESS.md`-এ প্রম্পট ০৪-এর সারি আপডেট (স্ট্যাটাস · তারিখ · commit · PR ·
-   টেস্ট সংখ্যা) + `docs/prompts/reports/EX-03.md` লিখো + `✔ শেষ হয়েছে: প্রম্পট ০৪ / ২৮ …` ব্লক দেখাও।
-৬. নিষেধ (prompt-এর §৪-এ বিস্তারিত): branch `arena/01a0b7f7-school-management-system` ছাড়া অন্য কোথাও নয় ·
-   `main`-এ push নয় · owner অনুমোদন ছাড়া merge নয় · production DB/live Render/credential ছোঁবা না ·
+   টেস্ট সংখ্যা) + `docs/prompts/reports/EX-03.md` লিখে commit ও push করো, PR খুলে টেস্ট/CI সবুজ নিশ্চিত করে **কাজ শেষে PR-টি `main`-এ merge করো** (`gh pr merge <PR> --merge`), এবং `✔ শেষ হয়েছে: প্রম্পট ০৪ / ২৮ …` ব্লক দেখাও।
+৬. নিয়ম ও নিষেধ (prompt-এর §৪-এ বিস্তারিত): চলমান সেশন branch ছাড়া অন্য branch-এ সুইচ নয় ·
+   `main`-এ সরাসরি `git push` নয় (কাজ ও যাচাই শেষে PR খুলে `main`-এ merge করবে) · production DB/live Render/credential ছোঁবা না ·
    SSC Registration পুনরুদ্ধার নয় · migration-এর operations edit নয় · `.env`/`db.sqlite3`/`media/`/`backups/` commit নয়।
 
 ```
@@ -123,7 +123,7 @@ _উদ্দেশ্য: আগের কথোপকথন মনে নে�
 1. এজেন্ট `PROGRESS.md` পড়ে দেখবে প্রম্পট ০১–০৩-এর অবস্থা; `git log` দিয়ে commit মিলিয়ে নেবে।
 2. `reports/০০.md`, `reports/EX-01.md`, `reports/EX-02.md` পড়ে বুঝবে আগের সেশনে কী বদলেছে (আপনার লিখে দেওয়ার দরকার নেই)।
 3. prompt-০৪-এর §০ স্ট্যাটাস ব্লক দিয়ে শুরু করবে, §৩ ধাপ ধরে কাজ করবে, §৫-এর কমান্ড চালাবে।
-4. শেষে `PROGRESS.md`-এ প্রম্পট ০৪-এর সারি + `reports/EX-03.md` + PR আপডেট করে `✔ শেষ হয়েছে…` ব্লক দেখাবে।
+4. শেষে `PROGRESS.md`-এ প্রম্পট ০৪-এর সারি + `reports/EX-03.md` আপডেট করে PR খুলবে, টেস্ট ও CI সবুজ হলে **কাজ শেষে PR-টি `main`-এ merge করবে** (`gh pr merge <PR> --merge`), এবং `✔ শেষ হয়েছে…` ব্লক দেখাবে।
 
 ## ৭. যদি আগের প্রম্পট শেষ না থাকে / আংশিক থাকে
 
@@ -131,14 +131,20 @@ _উদ্দেশ্য: আগের কথোপকথন মনে নে�
 - **আগের প্রম্পট আংশিক/ব্লকড:** আগে সেটিই শেষ করুন, নাহলে এই প্রম্পটের নির্ভরতা ভাঙবে। (নাহলে START-ব্লকের owner-সিদ্ধান্তে লিখে দিন “০৩ আংশিক; বাকি ছিল X — সেটা এড়িয়ে এগোও” এবং ঝুঁকি মেনে নিন।)
 - **জরুরি কিছু জানাতে চান (নীতি, সংখ্যা, নাম):** START-ব্লকের ৩ নম্বর ধাপের ফাঁকা ঘরে ২–৪ লাইন লিখুন।
 
-## ৮. সর্বনিম্ন নিরাপদ এক-লাইন (যদি পুরো START ব্লক না পাঠাতে চান)
+## ৮. সর্বনিম্ন নিরাপদ এক-লাইন ও সাধারণ কাজের শেষে `main`-এ মার্জ প্রম্পট
 
 পুরো START ব্লকের বদলে অন্তত এই এক লাইনটি লিখুন (এতে ঝুঁকি সবচেয়ে কম):
 
 ```text
 docs/prompts/prompt-04-*.md পড়ে তার §০–§৯ হুবহু মানো। আগে docs/prompts/PROGRESS.md ও
 docs/prompts/reports/EX-02.md পড়ে যাচাই করো প্রম্পট ০১–০৩ আসলে শেষ কি না (না হলে শুরু কোরো না, জানাও)।
-owner-সিদ্ধান্ত: <থাকলে>। শেষে PROGRESS.md + reports/EX-03.md আপডেট করে স্ট্যাটাস ব্লক দেখাও।
+owner-সিদ্ধান্ত: <থাকলে>। শেষে PROGRESS.md + reports/EX-03.md আপডেট করে PR খুলে টেস্ট/CI সবুজ হলে `main`-এ merge করো (`gh pr merge <PR> --merge`) এবং স্ট্যাটাস ব্লক দেখাও।
+```
+
+আর ২৮ প্রম্পটের বাইরে যেকোনো সাধারণ কাজের শেষে `main`-এ মার্জ নিশ্চিত করার রেডি কপি-পেস্ট প্রম্পট (`docs/prompts/copy-paste/MERGE_TO_MAIN_PROMPT.txt`; তাছাড়া `AGENTS.md`-এ স্থায়ী নিয়ম হিসেবেও সেট করা আছে):
+
+```text
+কাজ ও যাচাই (সংশ্লিষ্ট লোকাল টেস্ট, `python manage.py check`, `python manage.py makemigrations --check --dry-run`, এবং JS টেস্ট) শেষ হলে চলমান সেশন branch-এ commit ও push করে `main`-এর বিপরীতে PR খোলো (`gh pr create --base main`), CI checks সবুজ নিশ্চিত করো (`gh pr checks <PR>`), এবং কাজ শেষে PR-টি `main`-এ merge করে দাও (`gh pr merge <PR> --merge`)।
 ```
 
 **কেন পুরো ব্লক ভালো:** শুধু "প্রম্পট ৪ পড়ে কাজ কর" লিখলে এজেন্ট ফাইল খুঁজে পেলেও (ক) আগের প্রম্পট শেষ কি না
@@ -148,4 +154,4 @@ owner-সিদ্ধান্ত: <থাকলে>। শেষে PROGRESS.md
 
 - আগের নির্ভরতা ✅ নয় বা commit অনুপস্থিত → **শুরু করবে না**, জানাবে।
 - owner-সিদ্ধান্ত ছাড়া কিছু "ধরে নেওয়া" নিষেধ → প্রশ্ন করবে।
-- টেস্ট fail / CI fail → স্ট্যাটাস 🟡, লুকাবে না।
+- টেস্ট fail / CI fail → স্ট্যাটাস 🟡, লুকাবে না (লাল অবস্থায় `main`-এ merge করবে না)।

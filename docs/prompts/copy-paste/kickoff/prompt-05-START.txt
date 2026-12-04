@@ -18,9 +18,9 @@
    ---
 ৪. এরপর prompt-এর §০ অনুযায়ী শুরু করো — প্রথম লাইনে স্ট্যাটাস ব্লক:
    `▶ চলছে: প্রম্পট 05 / ২৮ (prompt 05/28) — সেশন EX-04 · ...`
-   এবং prompt-এর §৩–§৯ হুবহু মানো (ধাপ, টেস্ট কমান্ড, PR+CI, ডক/ledger আপডেট, আউটপুট ফরম্যাট)।
+   এবং prompt-এর §৩–§৯ হুবহু মানো (ধাপ, টেস্ট কমান্ড, PR+CI ও `main`-এ merge, ডক/ledger আপডেট, আউটপুট ফরম্যাট)।
 ৫. শেষে: `docs/prompts/PROGRESS.md`-এ প্রম্পট ০৫-এর সারি আপডেট (স্ট্যাটাস · তারিখ · commit · PR ·
-   টেস্ট সংখ্যা) + `docs/prompts/reports/EX-04.md` লিখো + `✔ শেষ হয়েছে: প্রম্পট ০৫ / ২৮ …` ব্লক দেখাও।
-৬. নিষেধ (prompt-এর §৪-এ বিস্তারিত): branch `arena/01a0b7f7-school-management-system` ছাড়া অন্য কোথাও নয় ·
-   `main`-এ push নয় · owner অনুমোদন ছাড়া merge নয় · production DB/live Render/credential ছোঁবা না ·
+   টেস্ট সংখ্যা) + `docs/prompts/reports/EX-04.md` লিখে commit ও push করো, PR খুলে টেস্ট/CI সবুজ নিশ্চিত করে **কাজ শেষে PR-টি `main`-এ merge করো** (`gh pr merge <PR> --merge`), এবং `✔ শেষ হয়েছে: প্রম্পট ০৫ / ২৮ …` ব্লক দেখাও।
+৬. নিয়ম ও নিষেধ (prompt-এর §৪-এ বিস্তারিত): চলমান সেশন branch ছাড়া অন্য branch-এ সুইচ নয় ·
+   `main`-এ সরাসরি `git push` নয় (কাজ ও যাচাই শেষে PR খুলে `main`-এ merge করবে) · production DB/live Render/credential ছোঁবা না ·
    SSC Registration পুনরুদ্ধার নয় · migration-এর operations edit নয় · `.env`/`db.sqlite3`/`media/`/`backups/` commit নয়।
