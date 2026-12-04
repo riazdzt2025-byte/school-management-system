@@ -3,6 +3,11 @@
 
 {% block title %}Class Result Cards - {{ block.super }}{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="{% static 'students/css/result_card.css' %}">{% endblock %}
+{% block extra_style %}
+@media print {
+    .main > .print-header { display: none !important; }
+}
+{% endblock %}
 
 {% block content %}
 <div class="page-header d-print-none">
@@ -14,6 +19,22 @@
 </div>
 
 {% include 'students/_result_analysis_selector.html' %}
+
+{% if show_group_picker %}
+<form method="get" class="table-card p-3 mb-3 d-print-none d-flex align-items-end gap-2 flex-wrap">
+    {% include 'students/_pagination_filter_fields.html' with exclude="group" %}
+    <div>
+        <label class="form-label fw-semibold mb-1" for="class-cards-group-select">Group</label>
+        <select name="group" id="class-cards-group-select" class="form-select form-select-sm" onchange="this.form.submit()">
+            <option value="">All Groups</option>
+            {% for code, label in group_choices %}
+            <option value="{{ code }}" {% if selected_group == code %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <button type="submit" class="btn btn-sm btn-outline-navy">Filter</button>
+</form>
+{% endif %}
 
 {% if exam %}
     <div class="class-result-cards">

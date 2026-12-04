@@ -1,4 +1,4 @@
-"""The result-card paper is shared by individual and class print routes."""
+"""The result-card paper keeps the indigo card design with full exam details."""
 from decimal import Decimal
 from pathlib import Path
 
@@ -96,72 +96,102 @@ class ResultCardLayoutTests(TestCase):
     def setUp(self):
         self.client.force_login(self.admin)
 
-    def test_individual_card_has_letterhead_profile_marks_and_full_result_details(self):
+    def test_individual_card_preserves_indigo_design_and_shows_full_result_details(self):
         response = self.client.get(
             reverse('result_card', args=[self.exam.pk, self.top_student.pk]),
         )
         self.assertEqual(response.status_code, 200)
         html = response.content.decode()
 
-        # School letterhead and cohort summary use the current, shared branding.
+        # Original cobalt/indigo + amber card structure is preserved (not replaced
+        # by the red result-sheet letterhead).
+        for cls_name in (
+            'result-card__masthead',
+            'result-card__seal',
+            'result-card__identity',
+            'result-card__exam-heading',
+            'result-card__profile',
+            'result-card__student-table',
+            'result-card__section-heading',
+            'result-card__summary-grid',
+        ):
+            self.assertIn(cls_name, html)
+        self.assertNotIn('class="pr-head"', html)
+        self.assertIn('Academic Record', html)
+        self.assertIn('Official Student Result', html)
+        self.assertIn('Examination Result', html)
+        self.assertIn('<h3>Grade Sheet</h3>', html)
+        self.assertIn('<h3>Overall Result</h3>', html)
+
+        # School masthead and class/pass summary box.
         self.assertIn('school_logo.png', html)
         self.assertIn('Principal Kazi Faruky School</h1>', html)
         self.assertIn('Founder: Professor Kazi Faruky Kallan Trust', html)
         self.assertIn('West Rakhalia, Raipur, Lakshmipur-3700', html)
         self.assertIn('Mobile: 01309134783', html)
-        self.assertIn('Test Exam', html)
+        self.assertIn('Test Exam &mdash; Result Card', html)
         self.assertIn('10 (Ten)', html)
         self.assertIn('A-B (Business Studies)', html)
-        self.assertIn('Pass Rate in Class</td><td>100 %', html)
-        self.assertIn('Total A Plus</td><td>1', html)
-        self.assertIn('Golden A Plus</td><td>1', html)
+        self.assertIn('<th scope="row">Pass Rate</th>', html)
+        self.assertIn('<td>100 %</td>', html)
+        self.assertIn('Total A Plus <small>(In class)</small>', html)
+        self.assertIn('Golden A Plus <small>(In class)</small>', html)
 
-        # Student identity and no-photo fallback remain accessible and printable.
-        self.assertIn('Name:</strong> Sadika Afroj', html)
-        self.assertIn('Roll No:</strong> 1', html)
-        self.assertIn('ID No:</strong> CARD001', html)
-        self.assertIn('Father\'s Name:</strong> Abdul Karim', html)
-        self.assertIn('Section:</strong> A-B', html)
-        self.assertIn('Group:</strong> Business Studies', html)
-        self.assertIn('Session:</strong> 2025-2026', html)
+        # Student identity table and no-photo fallback remain accessible.
+        self.assertIn('<th scope="row">Student Name</th><td>Sadika Afroj</td>', html)
+        self.assertIn('<th scope="row">Roll No.</th><td>1</td>', html)
+        self.assertIn('<th scope="row">Student ID</th><td>CARD001</td>', html)
+        self.assertIn('<th scope="row">Father\'s Name</th><td>Abdul Karim</td>', html)
+        self.assertIn('<th scope="row">Section</th><td>A-B</td>', html)
+        self.assertIn('<th scope="row">Group</th><td>Business Studies</td>', html)
+        self.assertIn('<th scope="row">Session</th><td>2025-2026</td>', html)
         self.assertIn('No photo for Sadika Afroj', html)
 
-        # CQ/MCQ are printed separately; full marks, requirement type, GP and
-        # the highest mark in the cohort travel with every subject row.
+        # Subject-wise breakdown, requirement labels, GP and class-highest marks.
         for heading in ('Subject', 'Written', 'MCQ', 'Lab', 'Total Marks', 'Grade', 'GP', 'Highest'):
             self.assertIn(f'<th scope="col">{heading}</th>', html)
-        self.assertIn('101 &middot; (100 marks) - Compulsory', html)
-        self.assertIn('134 &middot; (100 marks) - Optional', html)
-        self.assertIn('60', html)
-        self.assertIn('25', html)
-        self.assertIn('90', html)  # Mathematics' class highest
-        self.assertIn('Total Marks: <strong>255</strong>', html)
-        self.assertIn('Highest Marks: <strong>255</strong>', html)
-        self.assertIn('Grace: <strong>0</strong>', html)
+        self.assertIn('(101)', html)
+        self.assertIn('(100 marks) - Compulsory', html)
+        self.assertIn('(134)', html)
+        self.assertIn('(100 marks) - Optional', html)
+        self.assertIn('<td>60', html)
+        self.assertIn('<td>25</td>', html)
+        self.assertIn('<td>90</td>', html)  # Mathematics' class highest
+
+        # Overall summary, merit details, comments, grading scale, 4 signatures & print meta.
+        self.assertIn('Total Marks: 255 / 300', html)
         self.assertIn('GPA: 5.00', html)
-        self.assertIn('A Plus: <strong>3</strong>', html)
-        self.assertIn('Fail: <strong>0</strong>', html)
-        self.assertIn('Merit Place:', html)
-        self.assertIn('Result: <strong>Complete</strong>', html)
-        self.assertIn('Merit Rating: <strong>Excellent Result</strong>', html)
+        self.assertIn('Grade: A+', html)
+        self.assertIn('Merit Place: 1', html)
+        self.assertIn('<th scope="row">Highest Marks</th>', html)
+        self.assertIn('<td>255</td>', html)
+        self.assertIn('<th scope="row">Grace</th>', html)
+        self.assertIn('<th scope="row">A Plus</th>', html)
+        self.assertIn('<td>3</td>', html)
+        self.assertIn('<th scope="row">Fail</th>', html)
+        self.assertIn('<th scope="row">Result</th>', html)
+        self.assertIn('<td>Complete</td>', html)
+        self.assertIn('<th scope="row">Merit Rating</th>', html)
+        self.assertIn('<td>Excellent Result</td>', html)
         self.assertIn('Comments:', html)
 
         self.assertIn('Internal Grading System:', html)
         self.assertIn('80% +', html)
         self.assertIn('70-79%', html)
         self.assertIn('00-32%', html)
-        self.assertIn('Guardian', html)
-        self.assertIn('Guide Teacher', html)
-        self.assertIn('Controller of Exam', html)
-        self.assertIn('Head Teacher', html)
+        for role in ('Guardian', 'Guide Teacher', 'Controller of Exam', 'Head Teacher'):
+            self.assertIn(f'<span>{role}</span>', html)
         self.assertIn('Print Date:', html)
         self.assertIn('Print User: result-card-admin', html)
         self.assertIn('Copyright &copy; 2026 PKFSC', html)
+
         css = (Path(settings.BASE_DIR) / 'students/static/students/css/result_card.css').read_text()
+        self.assertIn('--result-primary: #293b80;', css)
+        self.assertIn('--result-accent: #e4a43b;', css)
         self.assertIn('@page {\n    size: A4 portrait;', css)
         self.assertEqual(response.context['result_card_summary']['highest_marks'], Decimal('255'))
 
-    def test_class_print_run_uses_the_same_enriched_card_and_one_page_per_student(self):
+    def test_class_print_run_uses_the_same_indigo_card_and_one_page_per_student(self):
         response = self.client.get(
             reverse('result_analysis_result_cards'), {'exam': self.exam.pk},
         )
@@ -169,11 +199,15 @@ class ResultCardLayoutTests(TestCase):
         html = response.content.decode()
         self.assertEqual(len(response.context['results']), 2)
         self.assertEqual(html.count('class="result-card result-card--class"'), 2)
+        self.assertEqual(html.count('result-card__masthead'), 2)
         self.assertEqual(html.count('Internal Grading System:'), 2)
         self.assertEqual(html.count('Print User: result-card-admin'), 2)
         self.assertIn('A-B (Business Studies)', html)
         self.assertIn('Business Studies', html)
-        self.assertIn('result-card result-card--class', html)
+        # Every card carries its own masthead, so base.html's generic print
+        # header is suppressed for this page only.
+        self.assertIn('.main > .print-header { display: none !important; }', html)
+        self.assertIn('show_group_picker', response.context)
         self.assertEqual(response.context['result_card_summary']['pass_rate'], 100)
         self.assertEqual(response.context['result_card_summary']['a_plus_students'], 1)
         self.assertEqual(response.context['result_card_summary']['golden_a_plus'], 1)

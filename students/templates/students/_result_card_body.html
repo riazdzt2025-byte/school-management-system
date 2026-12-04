@@ -1,29 +1,93 @@
 {% load static student_filters %}
 <article class="result-card{% if result_card_class %} {{ result_card_class }}{% endif %}" aria-label="Result card for {{ result.student.name }}">
-    <div class="result-card__letterhead">
-        {% include 'students/_result_sheet_letterhead.html' with exam_year=exam_year section_group_label=section_group_label pass_rate_class=result_card_summary.pass_rate a_plus_students=result_card_summary.a_plus_students golden_a_plus=result_card_summary.golden_a_plus sheet_subtitle='Results' %}
-    </div>
+    <header class="result-card__masthead">
+        <div class="result-card__seal">
+            <img src="{% static 'students/img/school_logo.png' %}" alt="School logo" class="result-card__logo">
+        </div>
+        <div class="result-card__identity">
+            <div class="result-card__identity-topline">
+                <span>Academic Record</span>
+                <span>Session {{ exam.session }}</span>
+            </div>
+            <div class="result-card__identity-body">
+                <h1>{{ exam.institution.name|default:SCHOOL_INFO.school_name|school_only }}</h1>
+                <p class="result-card__identity-meta">Founder: Professor Kazi Faruky Kallan Trust</p>
+                <p class="result-card__identity-meta">{{ SCHOOL_INFO.address|default:"West Rakhalia, Raipur, Lakshmipur-3700" }} &middot; Mobile: {{ SCHOOL_INFO.school_phone|default:"01309134783" }}</p>
+            </div>
+            <div class="result-card__identity-footer">Official Student Result</div>
+        </div>
+        <div class="result-card__class-box">
+            <table class="result-card__class-table" aria-label="Class result summary">
+                <tbody>
+                    <tr>
+                        <th scope="row">Year</th>
+                        <td>{{ exam_year|default:'-' }}</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Class</th>
+                        <td>{{ exam.admission_class|class_padded_label }}</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Section/Group</th>
+                        <td>{{ section_group_label|default:'All' }}</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Pass Rate</th>
+                        <td>{{ result_card_summary.pass_rate|default:0 }} %</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Total A Plus <small>(In class)</small></th>
+                        <td>{{ result_card_summary.a_plus_students|default:0 }}</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Golden A Plus <small>(In class)</small></th>
+                        <td>{{ result_card_summary.golden_a_plus|default:0 }}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </header>
+
+    <section class="result-card__exam-heading" aria-label="Examination">
+        <span class="result-card__eyebrow">Examination Result</span>
+        <h2>{{ exam.name }} &mdash; Result Card</h2>
+        <p>Class {{ exam.admission_class }}{% if exam.section %} &middot; Section {{ exam.section }}{% endif %}{% if selected_group_label %} &middot; {{ selected_group_label }}{% elif exam.group %} &middot; {{ exam.get_group_display }}{% endif %}</p>
+    </section>
 
     <section class="result-card__profile" aria-label="Student information">
         <div class="result-card__portrait">
             {% include 'students/_student_photo.html' with photo=result.student.photo display_name=result.student.name alt_text=result.student.name image_class='result-card__photo-image' fallback_class='result-card__photo-fallback' fallback_text=result.student.name|first|upper width='58' height='72' %}
         </div>
-        <div class="result-card__profile-main">
-            <div class="result-card__profile-primary">
-                <span><strong>Name:</strong> {{ result.student.name }}</span>
-                <span><strong>Roll No:</strong> {{ result.student.roll_no|default:'-' }}</span>
-                <span><strong>ID No:</strong> {{ result.student.student_id|default:'-' }}</span>
-            </div>
-            <div class="result-card__profile-secondary">
-                <span><strong>Father's Name:</strong> {{ result.student.father_name|default:'-' }}</span>
-                <span><strong>Section:</strong> {{ result.student.section|default:'-' }}</span>
-                <span><strong>Group:</strong> {{ result.student.get_group_display|default:'-' }}</span>
-                <span><strong>Session:</strong> {{ exam.session|default:'-' }}</span>
-            </div>
+        <div class="result-card__profile-table-wrap">
+            <table class="result-card__student-table" aria-label="Student details">
+                <tbody>
+                    <tr>
+                        <th scope="row">Student Name</th><td>{{ result.student.name }}</td>
+                        <th scope="row">Roll No.</th><td>{{ result.student.roll_no|default:'-' }}</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Student ID</th><td>{{ result.student.student_id|default:'-' }}</td>
+                        <th scope="row">Class</th><td>{{ exam.admission_class }}</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Section</th><td>{{ result.student.section|default:'-' }}</td>
+                        <th scope="row">Group</th><td>{{ result.student.get_group_display|default:'-' }}</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Father's Name</th><td>{{ result.student.father_name|default:'-' }}</td>
+                        <th scope="row">Session</th><td>{{ exam.session|default:'-' }}</td>
+                    </tr>
+                </tbody>
+            </table>
         </div>
     </section>
 
-    <section class="result-card__grade-sheet" aria-label="Subject marks and grades">
+    <section class="result-card__grade-sheet" aria-label="Subject grades">
+        <div class="result-card__section-heading">
+            <span class="result-card__section-mark" aria-hidden="true"></span>
+            <h3>Grade Sheet</h3>
+            <span class="result-card__section-rule" aria-hidden="true"></span>
+        </div>
         <div class="result-card__table-wrap">
             <table class="result-card__marks" aria-label="Subject-wise marks and grades">
                 <colgroup>
@@ -31,7 +95,7 @@
                     <col class="result-card__component-col">
                     <col class="result-card__component-col">
                     <col class="result-card__component-col">
-                    <col class="result-card__total-col">
+                    <col class="result-card__obtained-col">
                     <col class="result-card__grade-col">
                     <col class="result-card__gp-col">
                     <col class="result-card__highest-col">
@@ -52,16 +116,20 @@
                     {% for sr in result.subject_results %}
                         {% if sr.religion_unassigned %}
                             <tr>
-                                <td{% if not sr.religion_column %} class="result-card__subject-cell"{% endif %}>{% if sr.religion_column %}Religion{% else %}<strong>{{ sr.card_name|default:'Religion' }}</strong>{% endif %}
-                                    <small>{{ sr.card_code|default:'REL' }} &middot; Not assigned</small>
-                                </td>
-                                <td>&mdash;</td><td>&mdash;</td><td>&mdash;</td>
-                                <td>&mdash;</td><td>&mdash;</td><td>&mdash;</td><td>&mdash;</td>
+                                <td>Religion <small>Not assigned</small></td>
+                                <td>&mdash;</td>
+                                <td>&mdash;</td>
+                                <td>&mdash;</td>
+                                <td>&mdash;</td>
+                                <td>&mdash;</td>
+                                <td>&mdash;</td>
+                                <td>&mdash;</td>
                             </tr>
                         {% elif not sr.not_applicable %}
                             <tr>
-                                <td{% if not sr.religion_column %} class="result-card__subject-cell"{% endif %}>{% if sr.religion_column %}Religion{% else %}<strong>{{ sr.card_name|default:sr.subject.name }}</strong>{% endif %}
-                                    <small>{{ sr.card_code|default:sr.subject.code }} &middot; ({{ sr.full|floatformat:'-2' }} marks) - {{ sr.card_requirement_label }}</small>
+                                <td>{% if sr.religion_column %}Religion <span class="result-card__subject-code">({{ sr.card_code|default:'REL' }})</span>{% else %}{{ sr.card_name|default:sr.subject.name }}{% if sr.card_code or sr.subject.code %} <span class="result-card__subject-code">({{ sr.card_code|default:sr.subject.code }})</span>{% endif %}{% endif %}
+                                    <small>({{ sr.full|floatformat:'-2' }} marks) - {{ sr.card_requirement_label }}</small>
+                                    {% if sr.failed_parts %}<small class="result-card__failed-parts">Failed: {{ sr.failed_parts|join:', ' }}</small>{% endif %}
                                 </td>
                                 <td>
                                     {% if sr.card_written_absent %}AB{% else %}{{ sr.card_written_mark|floatformat:'-2'|default:'—' }}{% endif %}
@@ -70,7 +138,10 @@
                                 <td>{% if sr.card_mcq_absent %}AB{% else %}{{ sr.card_mcq_mark|floatformat:'-2'|default:'—' }}{% endif %}</td>
                                 <td>{% if sr.card_lab_absent %}AB{% else %}{{ sr.card_lab_mark|floatformat:'-2'|default:'—' }}{% endif %}</td>
                                 <td>{% if sr.absent %}{% if result_card_class %}AB{% else %}AB<br><small>Absent</small>{% endif %}{% else %}{{ sr.obtained|floatformat:'-2'|default:'—' }}{% endif %}</td>
-                                <td>{{ sr.grade|default:'—' }}</td>
+                                <td>
+                                    <span class="result-card__grade-value">{{ sr.grade|default:'—' }}</span>
+                                    <span class="result-card__subject-status {% if sr.passed %}is-pass{% else %}is-fail{% endif %}">{% if sr.passed %}Pass{% else %}Fail{% endif %}</span>
+                                </td>
                                 <td>{{ sr.card_grade_point|floatformat:'2'|default:'—' }}</td>
                                 <td>{{ sr.card_highest|floatformat:'-2'|default:'—' }}</td>
                             </tr>
@@ -81,42 +152,74 @@
         </div>
     </section>
 
-    <section class="result-card__closing" aria-label="Overall result and grading scale">
-        <div class="result-card__comments">
-            <strong>Comments:</strong>
-            <span aria-hidden="true"></span>
+    <section class="result-card__overall" aria-label="Overall result summary">
+        <div class="result-card__section-heading result-card__section-heading--summary">
+            <span class="result-card__section-mark" aria-hidden="true"></span>
+            <h3>Overall Result</h3>
+            <span class="result-card__section-rule" aria-hidden="true"></span>
+        </div>
+        <div class="result-card__summary-grid">
+            <div class="result-card__summary-item"><strong>Total Marks: {{ result.total_obtained|floatformat:'-2' }} / {{ result.total_full|floatformat:'-2' }}</strong></div>
+            <div class="result-card__summary-item"><strong>GPA: {{ result.gpa|floatformat:'2'|default:'-' }}</strong></div>
+            <div class="result-card__summary-item"><strong>Grade: {{ result.grade|default:'-' }}</strong></div>
+            <div class="result-card__summary-item">
+                <strong>Status: <span class="result-card__status{% if result.status == 'Pass' %} is-pass{% elif result.status == 'Fail' %} is-fail{% else %} is-other{% endif %}">{{ result.status }}</span></strong>
+            </div>
+            <div class="result-card__summary-item"><strong>Merit Place: {{ result.position|default:'-' }}</strong></div>
         </div>
 
-        <div class="result-card__totals">
-            <div>Total Marks: <strong>{{ result.total_obtained|floatformat:'-2' }}</strong></div>
-            <div>Highest Marks: <strong>{{ result_card_summary.highest_marks|floatformat:'-2'|default:'—' }}</strong></div>
-            <div>Grace: <strong>0</strong></div>
-        </div>
-
-        <div class="result-card__overall">
-            <div>Grade: <strong>{{ result.grade|default:'-' }}</strong></div>
-            <div>GPA: {{ result.gpa|floatformat:'2'|default:'-' }}</div>
-            <div>A Plus: <strong>{{ result.a_plus_count|default:0 }}</strong></div>
-            <div>Fail: <strong>{{ result.failed_subject_count|default:0 }}</strong></div>
-            <div>Merit Place: <strong>{{ result.position|default:'-' }}</strong></div>
-            <div>Result: <strong>{{ result.result_card_completeness }}</strong></div>
-            <div>Merit Rating: <strong>{{ result.result_card_merit_rating }}</strong></div>
-        </div>
-
-        <div class="result-card__grading">
-            <h3>Internal Grading System:</h3>
-            <table aria-label="Internal grading system">
-                <thead><tr><th>Full Marks</th><th>Grade</th><th>G.P</th></tr></thead>
-                <tbody>
-                    {% for row in grading_scale %}
+        <div class="result-card__overall-extra">
+            <div class="result-card__overall-left">
+                <table class="result-card__meta-table" aria-label="Result breakdown">
+                    <tbody>
                         <tr>
-                            <td>{% if forloop.first %}80% +{% else %}{{ row.band }}%{% endif %}</td>
-                            <td>{{ row.grade }}</td>
-                            <td>{{ row.point|floatformat:'2' }}</td>
+                            <th scope="row">Highest Marks</th>
+                            <td>{{ result_card_summary.highest_marks|floatformat:'-2'|default:'—' }}</td>
+                            <th scope="row">A Plus</th>
+                            <td>{{ result.a_plus_count|default:0 }}</td>
                         </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+                        <tr>
+                            <th scope="row">Grace</th>
+                            <td>0</td>
+                            <th scope="row">Fail</th>
+                            <td>{{ result.failed_subject_count|default:0 }}</td>
+                        </tr>
+                        <tr>
+                            <th scope="row">Result</th>
+                            <td>{{ result.result_card_completeness }}</td>
+                            <th scope="row">Merit Rating</th>
+                            <td>{{ result.result_card_merit_rating }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <div class="result-card__comments">
+                    <strong>Comments:</strong>
+                    <span class="result-card__comments-line" aria-hidden="true"></span>
+                </div>
+                <p class="result-card__note"><span><b>AB</b> = Absent</span>{% if result.absent_subject_count %}<span>{{ result.absent_subject_count }} absent subject{{ result.absent_subject_count|pluralize }}</span>{% endif %}</p>
+            </div>
+
+            <div class="result-card__grading">
+                <h4>Internal Grading System:</h4>
+                <table class="result-card__grading-table" aria-label="Internal grading system">
+                    <thead>
+                        <tr>
+                            <th scope="col">Full Marks</th>
+                            <th scope="col">Grade</th>
+                            <th scope="col">G.P</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in grading_scale %}
+                            <tr>
+                                <td>{% if forloop.first %}80% +{% else %}{{ row.band }}%{% endif %}</td>
+                                <td>{{ row.grade }}</td>
+                                <td>{{ row.point|floatformat:'2' }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
         </div>
     </section>
 
