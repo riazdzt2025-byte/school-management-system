@@ -183,9 +183,11 @@ jobs:
           status=${PIPESTATUS[0]}
           set -e
           if [ "$status" -ne 0 ]; then
-            tail -n 60 /tmp/backup_smoke.log | while IFS= read -r line; do
-              echo "::error::$line"
-            done
+            # One annotation, not one per line: GitHub caps annotations per
+            # step, and the interesting lines are at the end of the log.
+            payload=$(tail -n 40 /tmp/backup_smoke.log \
+              | sed -e 's/%/%25/g' -e 's/\r//g' -e 's/$/%0A/' | tr -d '\n')
+            echo "::error title=Backup smoke test failed::$payload"
             exit "$status"
           fi
 
