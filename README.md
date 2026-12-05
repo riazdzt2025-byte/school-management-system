@@ -1,11 +1,10 @@
 # School Management System (Django)
 A web-based Student Management System built with Python and Django, inspired by real-world school administration software. This project demonstrates core full-stack web development skills including database design, CRUD operations, and form handling.
 
-## 🔗 Live Demo
-- **Website:** https://school-management-system-27mn.onrender.com/
-- **Admin Panel:** https://school-management-system-27mn.onrender.com/admin/
+## Demo
+An isolated, read-only demo using the same application can be deployed as a separate service. See [ডেমো সেটআপ](docs/DEMO_BN.md). A separate deployed demo URL is not created by this repository change.
 
-> Note: Hosted on Render free tier — first load may take 30-50 seconds to wake up.
+Existing website: https://school-management-system-27mn.onrender.com/ (do not assume this is the isolated demo).
 
 ## Features
 - **Student Management (Full CRUD)**

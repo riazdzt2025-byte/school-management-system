@@ -29,3 +29,8 @@ backups/
 # Uploaded files (PII / photos) — never commit
 media/
 media_root/
+
+# Isolated demo database and uploads
+demo.sqlite3
+demo.sqlite3-*
+demo_media/
