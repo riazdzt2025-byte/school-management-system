@@ -1,0 +1,55 @@
+{% extends 'students/base.html' %}
+
+{% block title %}SMS Templates - {{ block.super }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>SMS Templates</h1>
+        <div class="subtitle">Reusable wording the composer can start from</div>
+    </div>
+    {% if perms.students.add_smstemplate %}
+    <a href="{% url 'add_sms_template' %}" class="btn btn-navy">+ New Template</a>
+    {% endif %}
+</div>
+
+{% if messages %}
+    {% for message in messages %}<div class="alert alert-{{ message.tags }}">{{ message }}</div>{% endfor %}
+{% endif %}
+
+<div class="table-card">
+    <div class="table-responsive">
+        <table class="table table-striped mb-0">
+            <thead>
+                <tr><th>Name</th><th>Body</th><th>Institution</th><th>Updated</th><th>Action</th></tr>
+            </thead>
+            <tbody>
+                {% for t in templates %}
+                <tr>
+                    <td><strong>{{ t.name }}</strong></td>
+                    <td class="small">{{ t.body|truncatechars:140 }}</td>
+                    <td class="small">{{ t.institution.name|default:'—' }}</td>
+                    <td class="small text-muted">{{ t.updated_at|date:"Y-m-d H:i" }}</td>
+                    <td class="text-nowrap">
+                        {% if perms.students.add_smsmessage %}
+                        <a href="{% url 'sms_compose' %}?template={{ t.pk }}" class="btn btn-sm btn-outline-navy">Use</a>
+                        {% endif %}
+                        {% if perms.students.change_smstemplate %}
+                        <a href="{% url 'edit_sms_template' t.pk %}" class="btn btn-sm btn-outline-navy">Edit</a>
+                        {% endif %}
+                        {% if perms.students.delete_smstemplate %}
+                        <a href="{% url 'delete_sms_template' t.pk %}" class="btn btn-sm btn-outline-danger">Delete</a>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5" class="text-center py-4">No templates yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<a href="{% url 'sms_compose' %}" class="btn btn-outline-navy mt-3">Back to composer</a>
+{% include 'students/_pagination.html' %}
+{% endblock %}

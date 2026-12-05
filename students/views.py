@@ -13,7 +13,7 @@ from django.db import IntegrityError, transaction
 from django.db.utils import OperationalError, ProgrammingError
 from .pagination import paginate_list
 from . import result_exports
-from django.db.models import Sum, Q, Count, F
+from django.db.models import Sum, Q, Count, F, Max
 from django.db.models.functions import TruncDate
 from django.urls import reverse
 from django.views.decorators.http import require_POST
@@ -26,6 +26,7 @@ from .models import (
     Employee, EmployeeStatusLog, AttendanceRecord, MoneyReceipt, Voucher, SalarySheet,
     AdmissionApplication, PromotionBatch, StudentPromotionHistory, AuditLog, SubjectRequirement,
     StudentSubjectChoice, SectionCapacity, TeacherAssignment, MarkCorrectionRequest,
+    Notice, SmsTemplate, SmsMessage, ClassRoutine, LessonPlan,
     MARK_PARTS, GROUPED_CLASS_LABELS,
     class_supports_group, normalize_guardian_contact, validate_guardian_contact,
     GUARDIAN_CONTACT_ERROR,
@@ -40,6 +41,8 @@ from .forms import (
     AdmissionApplicationForm, AdmissionPaymentForm, AttendanceMarkingForm, DailyAttendanceSelectionForm,
     AttendanceCorrectionForm, TeacherAssignmentForm, MarkCorrectionRequestForm,
     PublicAdmissionStatusForm, normalize_application_number,
+    NoticeForm, SmsTemplateForm, SmsComposeForm, ClassRoutineForm, LessonPlanForm,
+    _class_display_pairs,
 )
 from django.contrib.auth.decorators import login_required, permission_required
 from django.urls import reverse
@@ -643,6 +646,19 @@ def dashboard(request):
     total_institutions = _visible_institutions(request).count()
     classes = students_qs.values_list('admission_class', flat=True).distinct().order_by('admission_class')
     sessions = students_qs.values_list('admission_year', flat=True).distinct().order_by('-admission_year')
+
+    # Notice board: the five notices live right now (published, started, not
+    # expired), scoped exactly like every other list on this dashboard.
+    dashboard_notices = []
+    if request.user.has_perm('students.view_notice'):
+        active_notices = _notice_active_queryset(
+            Notice.objects.all(), timezone.localdate(),
+        )
+        active_notices = _filter_by_selected_institution(request, active_notices)
+        dashboard_notices = list(
+            active_notices.select_related('institution')[:5]
+        )
+
     return render(request, 'students/dashboard.html', {
         'total_students': total_students,
         'total_subjects': total_subjects,
@@ -651,6 +667,7 @@ def dashboard(request):
         'sessions': sessions,
         'selected_institution': institution,
         'selected_department': selected_department,
+        'dashboard_notices': dashboard_notices,
     })
 
 
@@ -8556,3 +8573,688 @@ def section_arrangement(request):
     })
     context.update(pagination)
     return render(request, 'students/section_arrangement.html', context)
+
+
+# ================= Notice Board (নোটিশ বোর্ড) ===============================
+
+def _notice_active_queryset(qs, today):
+    """Published notices that have started and not yet expired."""
+    return qs.filter(is_published=True, publish_on__lte=today).filter(
+        Q(expires_on__isnull=True) | Q(expires_on__gte=today),
+    )
+
+
+@login_required
+@permission_required('students.view_notice', raise_exception=True)
+def notice_list(request):
+    """The notice board: every notice of the selected/scope-bound institutions."""
+    notices = Notice.objects.select_related('institution', 'created_by').all()
+    notices = _filter_by_selected_institution(request, notices)
+    status = request.GET.get('status') or 'all'
+    q = (request.GET.get('q') or '').strip()
+    if q:
+        notices = notices.filter(Q(title__icontains=q) | Q(body__icontains=q))
+    today = timezone.localdate()
+    if status == 'active':
+        notices = _notice_active_queryset(notices, today)
+    elif status == 'draft':
+        notices = notices.filter(is_published=False)
+    elif status == 'expired':
+        notices = notices.filter(is_published=True).filter(
+            expires_on__isnull=False, expires_on__lt=today,
+        )
+    notices = notices.order_by('-publish_on', '-pk')
+    pagination = paginate_list(request, notices)
+    return render(request, 'students/notice_list.html', {
+        **pagination,
+        'notices': pagination['page_rows'],
+        'status': status,
+        'q': q,
+        'today': today,
+    })
+
+
+@login_required
+@permission_required('students.add_notice', raise_exception=True)
+def add_notice(request):
+    initial = {}
+    selected = _selected_institution_for_request(request)
+    if selected is not None:
+        initial['institution'] = selected
+    form = NoticeForm(request.POST or None, user=request.user, initial=initial)
+    if request.method == 'POST' and form.is_valid():
+        notice = form.save(commit=False)
+        notice.created_by = request.user
+        notice.save()
+        record_audit(
+            request.user, 'notice_created', notice,
+            details={'title': notice.title, 'published': notice.is_published},
+        )
+        if notice.is_published:
+            messages.success(request, 'Notice published to the board.')
+        else:
+            messages.success(request, 'Notice saved as a draft (not published yet).')
+        return redirect('notice_list')
+    return render(request, 'students/notice_form.html', {'form': form})
+
+
+@login_required
+@permission_required('students.change_notice', raise_exception=True)
+def edit_notice(request, pk):
+    notice = _get_scoped_object_or_404(request, Notice, pk, lambda n: n.institution)
+    form = NoticeForm(request.POST or None, instance=notice, user=request.user)
+    if request.method == 'POST' and form.is_valid():
+        updated = form.save()
+        record_audit(
+            request.user, 'notice_updated', updated,
+            details={'title': updated.title, 'published': updated.is_published},
+        )
+        messages.success(request, 'Notice updated.')
+        return redirect('notice_list')
+    return render(request, 'students/notice_form.html', {'form': form, 'notice': notice})
+
+
+@login_required
+@permission_required('students.delete_notice', raise_exception=True)
+def delete_notice(request, pk):
+    notice = _get_scoped_object_or_404(request, Notice, pk, lambda n: n.institution)
+    if request.method == 'POST':
+        snapshot = {'title': notice.title, 'publish_on': str(notice.publish_on)}
+        notice.delete()
+        record_audit(
+            request.user, 'notice_deleted', None,
+            model_name='students.Notice', object_id=str(pk), snapshot=snapshot,
+        )
+        messages.success(request, 'Notice deleted.')
+        return redirect('notice_list')
+    return render(request, 'students/delete_notice.html', {'notice': notice})
+
+
+@login_required
+@permission_required('students.change_notice', raise_exception=True)
+@require_POST
+def toggle_notice_publish(request, pk):
+    notice = _get_scoped_object_or_404(request, Notice, pk, lambda n: n.institution)
+    notice.is_published = not notice.is_published
+    notice.save(update_fields=['is_published', 'updated_at'])
+    record_audit(
+        request.user,
+        'notice_published' if notice.is_published else 'notice_unpublished',
+        notice,
+        details={'title': notice.title},
+    )
+    messages.success(
+        request,
+        'Notice published.' if notice.is_published else 'Notice unpublished (draft).',
+    )
+    return redirect('notice_list')
+
+
+# ================= SMS: templates, composer, log ============================
+
+@login_required
+@permission_required('students.add_smsmessage', raise_exception=True)
+def sms_compose(request):
+    """Compose one class-wide SMS and record it in the log.
+
+    No gateway exists yet: the form resolves the class's guardian numbers and
+    saves an ``SmsMessage`` row. The success message says so plainly instead of
+    pretending anything was delivered.
+    """
+    if request.method == 'POST':
+        form = SmsComposeForm(request.POST, user=request.user)
+        if form.is_valid():
+            institution = form.cleaned_data.get('institution')
+            admission_class = form.cleaned_data.get('admission_class')
+            section = (form.cleaned_data.get('section') or '').strip()
+            students = Student.objects.filter(status='ACTIVE', is_archived=False)
+            if institution is not None:
+                students = students.filter(institution=institution)
+            else:
+                students = _scope_by_allowed_institutions(request, students)
+            students = students.filter(admission_class=admission_class)
+            if section:
+                students = students.filter(section__iexact=section)
+            numbers = list(dict.fromkeys(
+                n.strip() for n in
+                students.values_list('guardian_contact_no', flat=True) if n and n.strip()
+            ))
+            if not numbers:
+                form.add_error(
+                    None,
+                    'No active students in that class/section have a guardian '
+                    'contact number — nothing to record.',
+                )
+            else:
+                section_label = f'section {section}' if section else 'all sections'
+                label = (
+                    f'Class {admission_class} — {section_label} '
+                    f'({len(numbers)} numbers)'
+                )
+                if institution is not None:
+                    label = f'{label} · {institution.name}'
+                sms = SmsMessage.objects.create(
+                    institution=institution,
+                    title=form.cleaned_data.get('title') or '',
+                    body=form.cleaned_data['body'],
+                    audience_label=label,
+                    recipient_numbers='\n'.join(numbers),
+                    recipient_count=len(numbers),
+                    created_by=request.user,
+                )
+                record_audit(
+                    request.user, 'sms_composed', sms,
+                    details={'recipients': len(numbers), 'label': label},
+                )
+                messages.success(
+                    request,
+                    f'Recorded in the SMS log for {len(numbers)} numbers. No '
+                    'gateway is configured yet, so nothing was actually sent.',
+                )
+                return redirect('sms_log_list')
+    else:
+        initial = {}
+        selected = _selected_institution_for_request(request)
+        if selected is not None:
+            initial['institution'] = selected
+        template_id = request.GET.get('template')
+        if template_id:
+            template = SmsTemplate.objects.filter(pk=template_id).first()
+            if template is not None and _user_can_access_institution(request, template.institution):
+                initial['template'] = template
+                initial['body'] = template.body
+                initial['title'] = initial.get('title') or template.name
+        form = SmsComposeForm(user=request.user, initial=initial)
+    return render(request, 'students/sms_compose.html', {'form': form})
+
+
+@login_required
+@permission_required('students.view_smsmessage', raise_exception=True)
+def sms_log_list(request):
+    log_rows = SmsMessage.objects.select_related('institution', 'created_by').all()
+    log_rows = _filter_by_selected_institution(request, log_rows)
+    q = (request.GET.get('q') or '').strip()
+    if q:
+        log_rows = log_rows.filter(
+            Q(title__icontains=q) | Q(body__icontains=q)
+            | Q(audience_label__icontains=q),
+        )
+    pagination = paginate_list(request, log_rows)
+    return render(request, 'students/sms_log_list.html', {
+        **pagination,
+        'log_rows': pagination['page_rows'],
+        'q': q,
+    })
+
+
+@login_required
+@permission_required('students.view_smsmessage', raise_exception=True)
+def sms_log_detail(request, pk):
+    sms = _get_scoped_object_or_404(request, SmsMessage, pk, lambda m: m.institution)
+    return render(request, 'students/sms_log_detail.html', {
+        'sms': sms,
+        'numbers': [n for n in sms.recipient_numbers.splitlines() if n.strip()],
+    })
+
+
+@login_required
+@permission_required('students.view_smstemplate', raise_exception=True)
+def sms_template_list(request):
+    templates = SmsTemplate.objects.select_related('institution', 'created_by').all()
+    templates = _filter_by_selected_institution(request, templates)
+    pagination = paginate_list(request, templates)
+    return render(request, 'students/sms_template_list.html', {
+        **pagination,
+        'templates': pagination['page_rows'],
+    })
+
+
+@login_required
+@permission_required('students.add_smstemplate', raise_exception=True)
+def add_sms_template(request):
+    initial = {}
+    selected = _selected_institution_for_request(request)
+    if selected is not None:
+        initial['institution'] = selected
+    form = SmsTemplateForm(request.POST or None, user=request.user, initial=initial)
+    if request.method == 'POST' and form.is_valid():
+        template = form.save(commit=False)
+        template.created_by = request.user
+        template.save()
+        record_audit(request.user, 'sms_template_created', template,
+                     details={'name': template.name})
+        messages.success(request, 'SMS template saved.')
+        return redirect('sms_template_list')
+    return render(request, 'students/sms_template_form.html', {'form': form})
+
+
+@login_required
+@permission_required('students.change_smstemplate', raise_exception=True)
+def edit_sms_template(request, pk):
+    template = _get_scoped_object_or_404(
+        request, SmsTemplate, pk, lambda t: t.institution,
+    )
+    form = SmsTemplateForm(request.POST or None, instance=template, user=request.user)
+    if request.method == 'POST' and form.is_valid():
+        form.save()
+        record_audit(request.user, 'sms_template_updated', template,
+                     details={'name': template.name})
+        messages.success(request, 'SMS template updated.')
+        return redirect('sms_template_list')
+    return render(request, 'students/sms_template_form.html',
+                  {'form': form, 'template': template})
+
+
+@login_required
+@permission_required('students.delete_smstemplate', raise_exception=True)
+def delete_sms_template(request, pk):
+    template = _get_scoped_object_or_404(
+        request, SmsTemplate, pk, lambda t: t.institution,
+    )
+    if request.method == 'POST':
+        snapshot = {'name': template.name}
+        template.delete()
+        record_audit(
+            request.user, 'sms_template_deleted', None,
+            model_name='students.SmsTemplate', object_id=str(pk), snapshot=snapshot,
+        )
+        messages.success(request, 'SMS template deleted.')
+        return redirect('sms_template_list')
+    return render(request, 'students/delete_sms_template.html', {'template': template})
+
+
+# ================= Class routine (রুটিন) ===================================
+
+def _numeric_class_key(label):
+    text = str(label or '')
+    return (not text.isdigit(), int(text) if text.isdigit() else 0, text)
+
+
+def _routine_back_url(class_label, section):
+    """Grid URL carrying the class/section the user just came from."""
+    params = urlencode({'class': class_label, 'section': section})
+    return f'{reverse("routine_grid")}?{params}'
+
+
+@login_required
+@permission_required('students.view_classroutine', raise_exception=True)
+def routine_grid(request):
+    """Week grid (Sat–Fri × periods) for one class/section."""
+    slots = ClassRoutine.objects.select_related(
+        'subject', 'teacher', 'institution',
+    ).all()
+    slots = _filter_by_selected_institution(request, slots)
+
+    classes = set(slots.values_list('admission_class', flat=True))
+    for institution in _visible_institutions(request):
+        classes.update(institution.get_class_list())
+    classes = sorted(classes, key=_numeric_class_key)
+
+    selected_class = request.GET.get('class') or (classes[0] if classes else '')
+    if selected_class and selected_class not in classes:
+        # A class from another filter context: still render it (its slots may
+        # exist) rather than silently jumping to the first entry.
+        classes = sorted(set(classes) | {selected_class}, key=_numeric_class_key)
+
+    class_slots = slots.filter(admission_class=selected_class)
+    sections = sorted({
+        s for s in class_slots.values_list('section', flat=True) if s
+    })
+    section_choices = ['', *sections]
+    selected_section = request.GET.get('section') or ''
+    if selected_section not in section_choices:
+        selected_section = ''
+
+    filtered = class_slots.filter(section=selected_section)
+    max_period = filtered.aggregate(Max('period'))['period__max'] or 0
+    periods = list(range(1, max_period + 1))
+    # Rows shaped for the template: each row is one period and each cell is a
+    # {'day', 'slot'} pair — Django templates cannot index a dict by a
+    # variable, so the alignment is built here instead.
+    by_slot = {(s.day, s.period): s for s in filtered}
+    grid_rows = [
+        {
+            'period': period,
+            'cells': [
+                {'day': day, 'slot': by_slot.get((day, period))}
+                for day in ClassRoutine.DAY_ORDER
+            ],
+        }
+        for period in periods
+    ]
+    days = [
+        {'code': code, 'label': dict(ClassRoutine.DAY_CHOICES)[code]}
+        for code in ClassRoutine.DAY_ORDER
+    ]
+    print_mode = request.GET.get('print') == '1'
+
+    return render(request, 'students/routine_grid.html', {
+        'class_choices': _class_display_pairs(classes),
+        'selected_class': selected_class,
+        'section_choices': section_choices,
+        'selected_section': selected_section,
+        'days': days,
+        'periods': periods,
+        'grid_rows': grid_rows,
+        'slots': filtered,
+        'print_mode': print_mode,
+        'can_edit': request.user.has_perm('students.add_classroutine'),
+        'can_delete': request.user.has_perm('students.delete_classroutine'),
+    })
+
+
+@login_required
+@permission_required('students.add_classroutine', raise_exception=True)
+def add_routine_slot(request):
+    initial = {}
+    selected = _selected_institution_for_request(request)
+    if selected is not None:
+        initial['institution'] = selected
+    if request.GET.get('class'):
+        initial['admission_class'] = request.GET.get('class')
+    if request.GET.get('section'):
+        initial['section'] = request.GET.get('section')
+    if request.GET.get('day') in dict(ClassRoutine.DAY_CHOICES):
+        initial['day'] = request.GET.get('day')
+    if (request.GET.get('period') or '').isdigit():
+        initial['period'] = int(request.GET.get('period'))
+    form = ClassRoutineForm(request.POST or None, user=request.user, initial=initial)
+    if request.method == 'POST' and form.is_valid():
+        slot = form.save(commit=False)
+        slot.created_by = request.user
+        slot.save()
+        record_audit(
+            request.user, 'class_routine_created', slot,
+            details={'class': slot.admission_class, 'day': slot.day,
+                     'period': slot.period},
+        )
+        messages.success(request, 'Routine slot added.')
+        return redirect(_routine_back_url(slot.admission_class, slot.section))
+    return render(request, 'students/routine_form.html', {'form': form})
+
+
+@login_required
+@permission_required('students.change_classroutine', raise_exception=True)
+def edit_routine_slot(request, pk):
+    slot = _get_scoped_object_or_404(request, ClassRoutine, pk, lambda r: r.institution)
+    form = ClassRoutineForm(request.POST or None, instance=slot, user=request.user)
+    if request.method == 'POST' and form.is_valid():
+        form.save()
+        record_audit(
+            request.user, 'class_routine_updated', slot,
+            details={'class': slot.admission_class, 'day': slot.day,
+                     'period': slot.period},
+        )
+        messages.success(request, 'Routine slot updated.')
+        return redirect(_routine_back_url(slot.admission_class, slot.section))
+    return render(request, 'students/routine_form.html', {'form': form, 'slot': slot})
+
+
+@login_required
+@permission_required('students.delete_classroutine', raise_exception=True)
+def delete_routine_slot(request, pk):
+    slot = _get_scoped_object_or_404(request, ClassRoutine, pk, lambda r: r.institution)
+    if request.method == 'POST':
+        back = _routine_back_url(slot.admission_class, slot.section)
+        snapshot = {
+            'class': slot.admission_class, 'section': slot.section,
+            'day': slot.day, 'period': slot.period,
+            'subject': slot.subject.name if slot.subject_id else '',
+        }
+        slot.delete()
+        record_audit(
+            request.user, 'class_routine_deleted', None,
+            model_name='students.ClassRoutine', object_id=str(pk), snapshot=snapshot,
+        )
+        messages.success(request, 'Routine slot removed.')
+        return redirect(back)
+    return render(request, 'students/delete_routine_slot.html', {'slot': slot})
+
+
+# ================= Lesson plan (পাঠ-সংকল্প) =================================
+
+def _is_lesson_teacher_flow(request):
+    """True when a non-admin signed in through the Teacher department."""
+    return (
+        not _is_admin(request.user)
+        and request.session.get('selected_department') == 'Teacher'
+    )
+
+
+def _lesson_plan_get(request, pk):
+    """Scoped fetch; in the teacher flow only the teacher's own plans open."""
+    plan = _get_scoped_object_or_404(request, LessonPlan, pk, lambda p: p.institution)
+    if _is_lesson_teacher_flow(request):
+        employee = teacher_employee(request.user)
+        if employee is None or plan.teacher_id != employee.pk:
+            raise Http404
+    return plan
+
+
+@login_required
+@permission_required('students.view_lessonplan', raise_exception=True)
+def lesson_plan_list(request):
+    plans = LessonPlan.objects.select_related(
+        'teacher', 'subject', 'institution', 'decided_by',
+    ).all()
+    plans = _filter_by_selected_institution(request, plans)
+    if _is_lesson_teacher_flow(request):
+        employee = teacher_employee(request.user)
+        plans = plans.filter(teacher=employee) if employee is not None else plans.none()
+    status = request.GET.get('status') or ''
+    if status:
+        plans = plans.filter(status=status)
+    q = (request.GET.get('q') or '').strip()
+    if q:
+        plans = plans.filter(
+            Q(topic__icontains=q) | Q(admission_class__icontains=q)
+            | Q(teacher__name__icontains=q),
+        )
+    plans = plans.order_by('-lesson_date', '-pk')
+    pagination = paginate_list(request, plans)
+    return render(request, 'students/lesson_plan_list.html', {
+        **pagination,
+        'plans': pagination['page_rows'],
+        'status': status,
+        'q': q,
+        'status_choices': LessonPlan.STATUS_CHOICES,
+        'is_teacher_flow': _is_lesson_teacher_flow(request),
+    })
+
+
+@login_required
+@permission_required('students.view_lessonplan', raise_exception=True)
+def lesson_plan_detail(request, pk):
+    plan = _lesson_plan_get(request, pk)
+    is_teacher_flow = _is_lesson_teacher_flow(request)
+    employee = teacher_employee(request.user) if is_teacher_flow else None
+    own_plan = employee is not None and plan.teacher_id == employee.pk
+    may_touch = (
+        request.user.has_perm('students.change_lessonplan')
+        and (not is_teacher_flow or own_plan)
+    )
+    return render(request, 'students/lesson_plan_detail.html', {
+        'plan': plan,
+        'is_teacher_flow': is_teacher_flow,
+        'own_plan': own_plan,
+        'can_edit': may_touch and plan.status != 'APPROVED',
+        'can_submit': may_touch and plan.status in ('DRAFT', 'REJECTED'),
+        'can_decide': (
+            request.user.has_perm('students.change_lessonplan')
+            and not is_teacher_flow
+        ),
+    })
+
+
+@login_required
+@permission_required('students.add_lessonplan', raise_exception=True)
+def add_lesson_plan(request):
+    teacher_flow = _is_lesson_teacher_flow(request)
+    employee = None
+    if teacher_flow:
+        employee = teacher_employee(request.user)
+        if employee is None:
+            messages.error(
+                request,
+                'This login is not linked to a teacher record yet. Ask the '
+                'office to connect it (Employee → Login account).',
+            )
+            return redirect('dashboard')
+    initial = {}
+    if not teacher_flow:
+        selected = _selected_institution_for_request(request)
+        if selected is not None:
+            initial['institution'] = selected
+        if request.GET.get('class'):
+            initial['admission_class'] = request.GET.get('class')
+    form = LessonPlanForm(request.POST or None, user=request.user, initial=initial)
+    if teacher_flow:
+        # The teacher cannot pick themselves or a branch: both come from the
+        # session/login, so the two fields are not even shown.
+        form.fields.pop('institution', None)
+        form.fields.pop('teacher', None)
+    if request.method == 'POST' and form.is_valid():
+        plan = form.save(commit=False)
+        if teacher_flow:
+            plan.teacher = employee
+            plan.institution = _selected_institution_for_request(request)
+        plan.created_by = request.user
+        plan.save()
+        record_audit(
+            request.user, 'lesson_plan_created', plan,
+            details={'topic': plan.topic, 'class': plan.admission_class,
+                     'teacher': plan.teacher.name},
+        )
+        messages.success(request, 'Lesson plan saved as a draft.')
+        return redirect('lesson_plan_detail', pk=plan.pk)
+    return render(request, 'students/lesson_plan_form.html', {
+        'form': form, 'teacher_flow': teacher_flow,
+    })
+
+
+@login_required
+@permission_required('students.change_lessonplan', raise_exception=True)
+def edit_lesson_plan(request, pk):
+    plan = _lesson_plan_get(request, pk)
+    if plan.status == 'APPROVED':
+        messages.error(request, 'Approved lesson plans can no longer be edited.')
+        return redirect('lesson_plan_detail', pk=plan.pk)
+    teacher_flow = _is_lesson_teacher_flow(request)
+    was_status = plan.status
+    form = LessonPlanForm(request.POST or None, instance=plan, user=request.user)
+    if teacher_flow:
+        form.fields.pop('institution', None)
+        form.fields.pop('teacher', None)
+    if request.method == 'POST' and form.is_valid():
+        updated = form.save(commit=False)
+        if teacher_flow:
+            updated.teacher = plan.teacher
+            updated.institution = plan.institution
+        if was_status in ('SUBMITTED', 'REJECTED'):
+            # An edit withdraws the decision queue entry: it must be resubmitted.
+            updated.status = 'DRAFT'
+            updated.submitted_at = None
+            updated.decided_at = None
+            updated.decided_by = None
+            updated.decision_reason = ''
+        updated.save()
+        record_audit(
+            request.user, 'lesson_plan_updated', updated,
+            details={'topic': updated.topic, 'status': updated.status},
+        )
+        if was_status in ('SUBMITTED', 'REJECTED'):
+            messages.success(
+                request,
+                'Plan edited — it is back in draft. Resubmit it for approval.',
+            )
+        else:
+            messages.success(request, 'Lesson plan updated.')
+        return redirect('lesson_plan_detail', pk=updated.pk)
+    return render(request, 'students/lesson_plan_form.html', {
+        'form': form, 'teacher_flow': teacher_flow, 'plan': plan,
+    })
+
+
+@login_required
+@permission_required('students.change_lessonplan', raise_exception=True)
+@require_POST
+def submit_lesson_plan(request, pk):
+    plan = _lesson_plan_get(request, pk)
+    if plan.status not in ('DRAFT', 'REJECTED'):
+        messages.error(request, 'Only draft or rejected plans can be submitted.')
+        return redirect('lesson_plan_detail', pk=plan.pk)
+    plan.status = 'SUBMITTED'
+    plan.submitted_at = timezone.now()
+    plan.decision_reason = ''
+    plan.save(update_fields=['status', 'submitted_at', 'decision_reason', 'updated_at'])
+    record_audit(request.user, 'lesson_plan_submitted', plan,
+                 details={'topic': plan.topic, 'teacher': plan.teacher.name})
+    messages.success(request, 'Submitted to the office for approval.')
+    return redirect('lesson_plan_detail', pk=plan.pk)
+
+
+@login_required
+@permission_required('students.change_lessonplan', raise_exception=True)
+@_require_department('Office')
+@require_POST
+def approve_lesson_plan(request, pk):
+    plan = _lesson_plan_get(request, pk)
+    if plan.status != 'SUBMITTED':
+        messages.error(request, 'Only submitted plans can be approved.')
+        return redirect('lesson_plan_detail', pk=plan.pk)
+    plan.status = 'APPROVED'
+    plan.decided_at = timezone.now()
+    plan.decided_by = request.user
+    plan.decision_reason = ''
+    plan.save(update_fields=[
+        'status', 'decided_at', 'decided_by', 'decision_reason', 'updated_at',
+    ])
+    record_audit(request.user, 'lesson_plan_approved', plan,
+                 details={'topic': plan.topic, 'teacher': plan.teacher.name})
+    messages.success(request, 'Lesson plan approved.')
+    return redirect('lesson_plan_detail', pk=plan.pk)
+
+
+@login_required
+@permission_required('students.change_lessonplan', raise_exception=True)
+@_require_department('Office')
+@require_POST
+def reject_lesson_plan(request, pk):
+    plan = _lesson_plan_get(request, pk)
+    reason = (request.POST.get('decision_reason') or '').strip()
+    if plan.status != 'SUBMITTED':
+        messages.error(request, 'Only submitted plans can be rejected.')
+        return redirect('lesson_plan_detail', pk=plan.pk)
+    if not reason:
+        messages.error(request, 'A reason is required to reject a plan.')
+        return redirect('lesson_plan_detail', pk=plan.pk)
+    plan.status = 'REJECTED'
+    plan.decided_at = timezone.now()
+    plan.decided_by = request.user
+    plan.decision_reason = reason[:250]
+    plan.save(update_fields=[
+        'status', 'decided_at', 'decided_by', 'decision_reason', 'updated_at',
+    ])
+    record_audit(request.user, 'lesson_plan_rejected', plan,
+                 details={'topic': plan.topic, 'reason': plan.decision_reason})
+    messages.success(request, 'Lesson plan sent back with your reason.')
+    return redirect('lesson_plan_detail', pk=plan.pk)
+
+
+@login_required
+@permission_required('students.delete_lessonplan', raise_exception=True)
+def delete_lesson_plan(request, pk):
+    plan = _get_scoped_object_or_404(request, LessonPlan, pk, lambda p: p.institution)
+    if request.method == 'POST':
+        snapshot = {
+            'topic': plan.topic, 'class': plan.admission_class,
+            'teacher': plan.teacher.name, 'status': plan.status,
+        }
+        plan.delete()
+        record_audit(
+            request.user, 'lesson_plan_deleted', None,
+            model_name='students.LessonPlan', object_id=str(pk), snapshot=snapshot,
+        )
+        messages.success(request, 'Lesson plan deleted.')
+        return redirect('lesson_plan_list')
+    return render(request, 'students/delete_lesson_plan.html', {'plan': plan})

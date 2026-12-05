@@ -48,6 +48,19 @@ Existing website: https://school-management-system-27mn.onrender.com/ (do not as
    - Per-record correction with a mandatory reason and old/new audit trail
    - Monthly calendar with colour-coded P/A/L/H days and no-record state
    - Monthly summary and CSV export; holidays excluded from the rate
+- **Notice Board**
+   - Publish dated notices (everyone / staff / students, optional class) with draft, scheduled, active and expired states
+   - Active notices appear automatically on the dashboard; full audit trail
+- **SMS (templates, composer, log)**
+   - Reusable per-institution SMS templates
+   - Compose one message for a class/section — guardian numbers resolved and deduped
+   - Every composition recorded in the message log (no live gateway yet)
+- **Class Routine**
+   - Weekly Saturday–Friday × period grid per class/section with subject, teacher, room and times
+   - Duplicate-slot guard, print view, audited add/edit/delete
+- **Lesson Plan (পাঠ-সংকল্প)**
+   - Teachers file and submit their own plans; Office approves or rejects with a reason
+   - Draft → Submitted → Approved/Rejected lifecycle with audit and institution scoping
 - **Teacher Assignment Registry**
    - Teacher ↔ class/section/subject/session assignment with validation
    - Teacher numbers = founding year + institution number + that branch's own serial

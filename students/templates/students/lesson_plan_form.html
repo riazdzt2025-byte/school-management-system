@@ -1,0 +1,28 @@
+{% extends 'students/base.html' %}
+
+{% block title %}{% if plan %}Edit{% else %}New{% endif %} Lesson Plan - {{ block.super }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div><h1>{% if plan %}Edit{% else %}New{% endif %} Lesson Plan</h1></div>
+</div>
+
+{% if messages %}
+    {% for message in messages %}<div class="alert alert-{{ message.tags }}">{{ message }}</div>{% endfor %}
+{% endif %}
+
+<div class="table-card p-4">
+    {% if teacher_flow %}
+    <div class="alert alert-secondary small">
+        This plan is filed under your own teacher record. It starts as a
+        <strong>draft</strong> — submit it when you are ready for the office to review.
+    </div>
+    {% endif %}
+    <form method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button class="btn btn-navy">Save</button>
+        <a href="{% if plan %}{% url 'lesson_plan_detail' plan.pk %}{% else %}{% url 'lesson_plan_list' %}{% endif %}" class="btn btn-outline-navy">Cancel</a>
+    </form>
+</div>
+{% endblock %}

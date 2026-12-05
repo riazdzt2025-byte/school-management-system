@@ -267,6 +267,31 @@
     </div>
     {% endif %}
 
+    {% if perms.students.view_notice %}
+    <a href="{% url 'notice_list' %}"><i class="bi bi-megaphone-fill"></i><span class="nav-text">Notice Board</span></a>
+    {% endif %}
+
+    {% if perms.students.add_smsmessage or perms.students.view_smsmessage or perms.students.view_smstemplate %}
+    <div class="nav-group">
+        <div class="group-label"><span><i class="bi bi-chat-square-text-fill"></i><span class="nav-text">SMS</span></span><i class="bi bi-chevron-right"></i></div>
+        <div class="flyout">
+            {% if perms.students.add_smsmessage %}<a href="{% url 'sms_compose' %}"><i class="bi bi-pencil-square"></i> Compose</a>{% endif %}
+            {% if perms.students.view_smsmessage %}<a href="{% url 'sms_log_list' %}"><i class="bi bi-clock-history"></i> Message Log</a>{% endif %}
+            {% if perms.students.view_smstemplate %}<a href="{% url 'sms_template_list' %}"><i class="bi bi-file-text"></i> Templates</a>{% endif %}
+        </div>
+    </div>
+    {% endif %}
+
+    {% if perms.students.view_classroutine or perms.students.view_lessonplan %}
+    <div class="nav-group">
+        <div class="group-label"><span><i class="bi bi-calendar3-fill"></i><span class="nav-text">Academic</span></span><i class="bi bi-chevron-right"></i></div>
+        <div class="flyout">
+            {% if perms.students.view_classroutine %}<a href="{% url 'routine_grid' %}"><i class="bi bi-calendar-week"></i> Class Routine</a>{% endif %}
+            {% if perms.students.view_lessonplan %}<a href="{% url 'lesson_plan_list' %}"><i class="bi bi-journal-text"></i> Lesson Plans</a>{% endif %}
+        </div>
+    </div>
+    {% endif %}
+
     <div class="nav-group">
         <div class="group-label"><span><i class="bi bi-pencil-square"></i><span class="nav-text">Exam</span></span><i class="bi bi-chevron-right"></i></div>
         <div class="flyout">

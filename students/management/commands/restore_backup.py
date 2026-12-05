@@ -189,7 +189,16 @@ class Command(BaseCommand):
             cmd, env=bak.postgres_connect_env(), capture_output=True, text=True,
         )
         if proc.returncode != 0:
-            raise CommandError(f"pg_restore failed: {proc.stderr.strip()}")
+            if bak.pg_restore_stderr_is_version_skew(proc.stderr):
+                # pg_dump >= 17 vs a pre-17 server: only the unsupported
+                # transaction_timeout SET failed, everything else restored.
+                self.stdout.write(self.style.WARNING(
+                    "pg_restore ignored only the transaction_timeout "
+                    "session setting (client newer than the server) — "
+                    "restored objects are unaffected."
+                ))
+            else:
+                raise CommandError(f"pg_restore failed: {proc.stderr.strip()}")
         self.stdout.write("Postgres restore complete.")
 
     def _verify(self, backup_dir, manifest, options):

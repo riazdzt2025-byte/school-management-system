@@ -169,11 +169,26 @@ jobs:
       # everything on exit. It never touches sms_test or any real MEDIA_ROOT.
       - name: Backup / restore smoke test (${{ matrix.name }})
         run: |
+          # The Actions log CDN is unreachable from some review environments,
+          # so a failing drill also surfaces its tail as ::error:: annotations
+          # (visible through the API). PIPESTATUS keeps the script's own exit
+          # code authoritative through the tee.
+          set +e
           if [ "${{ matrix.postgres }}" = "true" ]; then
             ./scripts/backup_smoke_test.sh \
-              --postgres "postgres://postgres:postgres@localhost:5432/postgres"
+              --postgres "postgres://postgres:postgres@localhost:5432/postgres" 2>&1 | tee /tmp/backup_smoke.log
           else
-            ./scripts/backup_smoke_test.sh
+            ./scripts/backup_smoke_test.sh 2>&1 | tee /tmp/backup_smoke.log
+          fi
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ "$status" -ne 0 ]; then
+            # One annotation, not one per line: GitHub caps annotations per
+            # step, and the interesting lines are at the end of the log.
+            payload=$(tail -n 40 /tmp/backup_smoke.log \
+              | sed -e 's/%/%25/g' -e 's/\r//g' -e 's/$/%0A/' | tr -d '\n')
+            echo "::error title=Backup smoke test failed::$payload"
+            exit "$status"
           fi
 
       # Off-box copy round trip. moto speaks real S3 over HTTP (signing,

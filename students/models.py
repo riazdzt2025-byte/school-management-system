@@ -1949,3 +1949,261 @@ class SignupRequest(models.Model):
 
     class Meta:
         ordering = ['-created_at', '-pk']
+
+
+# ---------------- Notice Board (নোটিশ বোর্ড) --------------------------------
+
+class Notice(models.Model):
+    """A dated notice shown on the dashboard and the notice-board list.
+
+    Institution-scoped the same way vouchers are (nullable institution = a
+    system/legacy row that only admin/staff can see; a scoped clerk both
+    creates and reads rows bound to their own institutions).
+    """
+    AUDIENCE_CHOICES = [
+        ('ALL', 'Everyone'),
+        ('STAFF', 'Staff & Teachers'),
+        ('STUDENTS', 'Students'),
+    ]
+
+    institution = models.ForeignKey(
+        Institution, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='notices',
+    )
+    title = models.CharField(max_length=150)
+    body = models.TextField()
+    audience = models.CharField(max_length=10, choices=AUDIENCE_CHOICES, default='ALL')
+    for_class = models.CharField(
+        max_length=10, blank=True,
+        help_text='Class this notice applies to (leave blank for all classes).',
+    )
+    publish_on = models.DateField(default=timezone.localdate)
+    expires_on = models.DateField(
+        null=True, blank=True,
+        help_text='Last day the notice stays visible (leave blank for no expiry).',
+    )
+    is_published = models.BooleanField(
+        default=True,
+        help_text='Unpublished notices are drafts — they never appear on the board.',
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='notices_created',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-publish_on', '-pk']
+
+    @property
+    def is_active(self):
+        """Published, started, and not yet expired as of today."""
+        today = timezone.localdate()
+        if not self.is_published or self.publish_on > today:
+            return False
+        if self.expires_on is not None and self.expires_on < today:
+            return False
+        return True
+
+    def __str__(self):
+        return self.title
+
+
+# ---------------- SMS: templates, composer, log -----------------------------
+
+class SmsTemplate(models.Model):
+    """Reusable SMS text (fee reminder, absence note, …).
+
+    Templates only store wording — no gateway is involved. See ``SmsMessage``
+    for the composed-message log.
+    """
+    institution = models.ForeignKey(
+        Institution, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='sms_templates',
+    )
+    name = models.CharField(max_length=100)
+    body = models.TextField()
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='sms_templates_created',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['name']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['institution', 'name'],
+                name='unique_sms_template_name_per_institution',
+            ),
+        ]
+
+    def __str__(self):
+        return self.name
+
+
+class SmsMessage(models.Model):
+    """One composed SMS broadcast, recorded for the log.
+
+    There is deliberately no gateway call: the system has no SMS provider
+    configured yet, so composing a message records who it would go to (the
+    guardian numbers of the chosen class), the exact text, and the author.
+    When a provider is chosen later, sending can replay these rows instead of
+    inventing a second log.
+    """
+    STATUS_CHOICES = [
+        ('PREPARED', 'Prepared (gateway pending)'),
+    ]
+
+    institution = models.ForeignKey(
+        Institution, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='sms_messages',
+    )
+    title = models.CharField(max_length=150, blank=True)
+    body = models.TextField()
+    audience_label = models.CharField(
+        max_length=200,
+        help_text='Human-readable recipient summary, e.g. "Class 5 — section A (23 numbers)".',
+    )
+    recipient_numbers = models.TextField(
+        help_text='Newline-separated phone numbers the message is addressed to.',
+    )
+    recipient_count = models.PositiveIntegerField(default=0)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='PREPARED')
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='sms_messages_created',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at', '-pk']
+
+    def __str__(self):
+        label = self.title or self.body[:40]
+        return f'{label} ({self.recipient_count} numbers)'
+
+
+# ---------------- Class routine (রুটিন) ------------------------------------
+
+class ClassRoutine(models.Model):
+    """One period slot of the weekly class timetable.
+
+    The grid page renders institution+class+section rows as days × periods;
+    the unique constraint keeps a single occupant per slot.
+    """
+    DAY_CHOICES = [
+        ('SAT', 'Saturday'),
+        ('SUN', 'Sunday'),
+        ('MON', 'Monday'),
+        ('TUE', 'Tuesday'),
+        ('WED', 'Wednesday'),
+        ('THU', 'Thursday'),
+        ('FRI', 'Friday'),
+    ]
+    # Display order for the grid columns (Bangladeshi school week: Sat–Thu).
+    DAY_ORDER = ['SAT', 'SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI']
+
+    institution = models.ForeignKey(
+        Institution, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='class_routines',
+    )
+    admission_class = models.CharField(max_length=10)
+    section = models.CharField(max_length=5, blank=True)
+    day = models.CharField(max_length=3, choices=DAY_CHOICES)
+    period = models.PositiveSmallIntegerField()
+    subject = models.ForeignKey(
+        Subject, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='class_routines',
+    )
+    teacher = models.ForeignKey(
+        Employee, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='class_routines',
+    )
+    room = models.CharField(max_length=50, blank=True)
+    start_time = models.TimeField(null=True, blank=True)
+    end_time = models.TimeField(null=True, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='class_routines_created',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['admission_class', 'section', 'day', 'period']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['institution', 'admission_class', 'section', 'day', 'period'],
+                name='unique_class_routine_slot',
+            ),
+        ]
+
+    def __str__(self):
+        return (
+            f'Class {self.admission_class}{("-" + self.section) if self.section else ""} '
+            f'{self.get_day_display()} P{self.period}'
+        )
+
+
+# ---------------- Lesson plan (পাঠ-সংকল্প) ----------------------------------
+
+class LessonPlan(models.Model):
+    """A teacher's dated lesson plan and its approval workflow.
+
+    DRAFT → SUBMITTED (teacher) → APPROVED / REJECTED (office). Teachers may
+    only touch their own rows; the office department decides.
+    """
+    STATUS_CHOICES = [
+        ('DRAFT', 'Draft'),
+        ('SUBMITTED', 'Submitted'),
+        ('APPROVED', 'Approved'),
+        ('REJECTED', 'Rejected'),
+    ]
+
+    institution = models.ForeignKey(
+        Institution, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='lesson_plans',
+    )
+    teacher = models.ForeignKey(
+        Employee, on_delete=models.CASCADE, related_name='lesson_plans',
+    )
+    lesson_date = models.DateField()
+    admission_class = models.CharField(max_length=10)
+    section = models.CharField(max_length=5, blank=True)
+    subject = models.ForeignKey(
+        Subject, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='lesson_plans',
+    )
+    topic = models.CharField(max_length=200)
+    details = models.TextField(blank=True)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='DRAFT')
+    submitted_at = models.DateTimeField(null=True, blank=True)
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='lesson_plans_decided',
+    )
+    decision_reason = models.CharField(max_length=250, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='lesson_plans_created',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-lesson_date', '-pk']
+
+    @property
+    def is_editable(self):
+        """Only an un-decided plan can still be edited or withdrawn."""
+        return self.status in ('DRAFT', 'SUBMITTED', 'REJECTED')
+
+    def __str__(self):
+        return (
+            f'{self.topic} — Class {self.admission_class} '
+            f'({self.lesson_date}, {self.get_status_display()})'
+        )
