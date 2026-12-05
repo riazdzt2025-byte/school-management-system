@@ -713,8 +713,6 @@ def get_grade(percentage):
         return 'B', Decimal('3.00')
     if percentage >= 40:
         return 'C', Decimal('2.00')
-    if percentage >= 33:
-        return 'D', Decimal('1.00')
     return 'F', Decimal('0.00')
 
 
@@ -882,7 +880,10 @@ def compute_subject_result(mark, marks_config, blank_is_pending=False):
 
     parts = _part_breakdown(mark, marks_config)
     failed_parts = [part for part in parts if not part['passed']]
-    total_passed = obtained >= Decimal(str(marks_config.pass_marks))
+    # The grading scale sets a 40% minimum, even for older configurations
+    # with a lower pass mark. Higher configured thresholds still apply.
+    pass_marks = max(Decimal(str(marks_config.pass_marks)), full * Decimal('0.40'))
+    total_passed = obtained >= pass_marks
     # The part rule is opt-in per subject/exam type; the overall pass mark
     # always applies.
     passed = total_passed and (not failed_parts if marks_config.require_all_parts_pass else True)
@@ -894,7 +895,7 @@ def compute_subject_result(mark, marks_config, blank_is_pending=False):
         'percentage': round(float(percentage), 2), 'grade': grade, 'point': point,
         'passed': passed, 'absent': False, 'pending': False,
         'failed_parts': [part['label'] for part in failed_parts],
-        'parts': parts, 'pass_marks': marks_config.pass_marks,
+        'parts': parts, 'pass_marks': pass_marks,
         'total_passed': total_passed,
     }
 
@@ -1335,7 +1336,7 @@ def build_exam_results(exam, group=None, provisional=False):
     # the percentage is. 'No Marks' students stay unranked too. The owner set
     # one unique merit order: letter grade, uncapped fourth-subject formula
     # GPA, total marks (including the fourth paper), then lowest numeric roll.
-    grade_order = {'A+': 5, 'A': 4, 'A-': 3, 'B': 2, 'C': 1, 'D': 0}
+    grade_order = {'A+': 5, 'A': 4, 'A-': 3, 'B': 2, 'C': 1}
     # In provisional mode ``status`` is 'Pending' for anyone the office has not
     # finished marking, so those rows are simply not in this generator.
     ranked = sorted(
@@ -1465,7 +1466,6 @@ GRADE_BANDS = [
     ('A-', 'A Minus (A-)', Decimal('3.50'), 60),
     ('B', 'B Regular (B)', Decimal('3.00'), 50),
     ('C', 'C Regular (C)', Decimal('2.00'), 40),
-    ('D', 'D Regular (D)', Decimal('1.00'), 33),
     ('F', 'Fail (F)', Decimal('0.00'), 0),
 ]
 
@@ -1536,7 +1536,6 @@ def _result_card_merit_rating(result):
         'A-': 'Good Result',
         'B': 'Satisfactory Result',
         'C': 'Needs Improvement',
-        'D': 'Needs Improvement',
         'F': 'Needs Improvement',
     }.get(result.get('grade'), 'Needs Improvement')
 

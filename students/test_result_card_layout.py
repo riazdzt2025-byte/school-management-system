@@ -178,7 +178,8 @@ class ResultCardLayoutTests(TestCase):
         self.assertIn('Internal Grading System:', html)
         self.assertIn('80% +', html)
         self.assertIn('70-79%', html)
-        self.assertIn('00-32%', html)
+        self.assertIn('00-39%', html)
+        self.assertNotIn('33-39%', html)
         for role in ('Guardian', 'Guide Teacher', 'Controller of Exam', 'Head Teacher'):
             self.assertIn(f'<span>{role}</span>', html)
         self.assertIn('Print Date:', html)
@@ -214,3 +215,69 @@ class ResultCardLayoutTests(TestCase):
         css = (Path(settings.BASE_DIR) / 'students/static/students/css/result_card.css').read_text()
         self.assertIn('break-after: page', css)
         self.assertIn('page-break-after: always', css)
+
+    def test_component_failure_note_only_appears_for_failed_subjects(self):
+        # 20/70 CQ is below its part threshold, but 45/100 is a pass when
+        # the exam does not require each component to pass separately.
+        ExamMark.objects.filter(
+            exam=self.exam, student=self.top_student, subject=self.bangla,
+        ).update(marks_obtained=45, cq_obtained=20, mcq_obtained=25)
+        for require_parts in (False, True):
+            SubjectMarkSetting.objects.filter(
+                institution=self.institution, subject=self.bangla,
+                exam_type=self.exam.exam_type,
+            ).update(require_all_parts_pass=require_parts)
+            for url, params in (
+                (reverse('result_card', args=[self.exam.pk, self.top_student.pk]), {}),
+                (reverse('result_analysis_result_cards'), {'exam': self.exam.pk}),
+            ):
+                with self.subTest(require_parts=require_parts, url=url):
+                    response = self.client.get(url, params)
+                    self.assertEqual(response.status_code, 200)
+                    html = response.content.decode()
+                    card = html.split('Result card for Sadika Afroj', 1)[1].split('</article>', 1)[0]
+                    bangla_row = card.split('Bangla 1st Paper', 1)[1].split('</tr>', 1)[0]
+                    if require_parts:
+                        self.assertIn('Failed: CQ', bangla_row)
+                        self.assertIn('>Fail</span>', bangla_row)
+                    else:
+                        self.assertNotIn('Failed:', bangla_row)
+                        self.assertIn('>Pass</span>', bangla_row)
+
+    def test_forty_percent_minimum_applies_to_legacy_pass_settings(self):
+        from .result_utils import build_exam_results, get_grade
+
+        self.assertEqual(get_grade(0)[0], 'F')
+        self.assertEqual(get_grade(33)[0], 'F')
+        self.assertEqual(get_grade(39.99)[0], 'F')
+        self.assertEqual(get_grade(40)[0], 'C')
+        setting = SubjectMarkSetting.objects.get(
+            institution=self.institution, subject=self.bangla,
+            exam_type=self.exam.exam_type,
+        )
+        setting.pass_percentage = 33
+        setting.save()
+        mark = ExamMark.objects.get(exam=self.exam, student=self.top_student, subject=self.bangla)
+        for score, expected_grade, expected_status in ((39, 'F', 'Fail'), (40, 'C', 'Pass')):
+            mark.marks_obtained = score
+            mark.cq_obtained = score - 20
+            mark.mcq_obtained = 20
+            mark.save()
+            _columns, results = build_exam_results(self.exam, group='BUS')
+            result = next(r for r in results if r['student'].pk == self.top_student.pk)
+            subject = next(r for r in result['subject_results'] if r['subject'].pk == self.bangla.pk)
+            self.assertEqual(subject['grade'], expected_grade)
+            self.assertEqual(subject['passed'], score >= 40)
+            self.assertEqual(subject['pass_marks'], Decimal('40'))
+            self.assertEqual(result['status'], expected_status)
+            response = self.client.get(reverse('result_card', args=[self.exam.pk, self.top_student.pk]))
+            self.assertEqual(response.context['result']['status'], expected_status)
+
+        # A stricter configured threshold is still respected.
+        setting.pass_percentage = 50
+        setting.save()
+        _columns, results = build_exam_results(self.exam, group='BUS')
+        result = next(r for r in results if r['student'].pk == self.top_student.pk)
+        subject = next(r for r in result['subject_results'] if r['subject'].pk == self.bangla.pk)
+        self.assertEqual(subject['grade'], 'F')
+        self.assertEqual(subject['pass_marks'], Decimal('50'))

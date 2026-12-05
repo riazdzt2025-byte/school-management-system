@@ -115,7 +115,6 @@ class ResultsSummaryReportTests(TestCase):
                 ('A Minus (A-)', '0'),
                 ('B Regular (B)', '0'),
                 ('C Regular (C)', '0'),
-                ('D Regular (D)', '0'),
                 ('Fail (F)', '1'),
                 ('Total Examinee', '3'),
             ],
@@ -129,8 +128,7 @@ class ResultsSummaryReportTests(TestCase):
             ('60-69', 'A-', '3.50'),
             ('50-59', 'B', '3.00'),
             ('40-49', 'C', '2.00'),
-            ('33-39', 'D', '1.00'),
-            ('00-32', 'F', '0.00'),
+            ('00-39', 'F', '0.00'),
         ):
             with self.subTest(grade=grade):
                 self.assertIn(f'<tr><td>{band}</td><td>{grade}</td><td>{point}</td></tr>', html)

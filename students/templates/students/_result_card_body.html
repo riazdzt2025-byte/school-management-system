@@ -129,7 +129,7 @@
                             <tr>
                                 <td>{% if sr.religion_column %}Religion <span class="result-card__subject-code">({{ sr.card_code|default:'REL' }})</span>{% else %}{{ sr.card_name|default:sr.subject.name }}{% if sr.card_code or sr.subject.code %} <span class="result-card__subject-code">({{ sr.card_code|default:sr.subject.code }})</span>{% endif %}{% endif %}
                                     <small>({{ sr.full|floatformat:'-2' }} marks) - {{ sr.card_requirement_label }}</small>
-                                    {% if sr.failed_parts %}<small class="result-card__failed-parts">Failed: {{ sr.failed_parts|join:', ' }}</small>{% endif %}
+                                    {% if not sr.passed and sr.failed_parts %}<small class="result-card__failed-parts">Failed: {{ sr.failed_parts|join:', ' }}</small>{% endif %}
                                 </td>
                                 <td>
                                     {% if sr.card_written_absent %}AB{% else %}{{ sr.card_written_mark|floatformat:'-2'|default:'—' }}{% endif %}
