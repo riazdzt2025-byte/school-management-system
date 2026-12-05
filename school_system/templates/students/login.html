@@ -472,7 +472,7 @@
         <p>পাসওয়ার্ড রিসেট করায় অফিস / অ্যাডমিনের মাধ্যমে। শিক্ষক ও স্টাফরা প্রধান শিক্ষকের কাছে এবং অ্যাডমিন Django admin (Users → password reset) থেকে রিসেট করবেন।</p>
       </details>
 
-      <p class="switch">Don't have an account? <a href="{% url 'signup' %}">Sign Up / নিবন্ধন</a></p>
+      <p class="switch">Don't have an account? <a href="{% url 'signup' %}">Sign Up / নিবন্ধন</a>{% if demo_mode %} &middot; <a href="{% url 'dashboard' %}">ডেমো ড্যাশবোর্ড / Demo</a>{% elif demo_url %} &middot; <a href="{{ demo_url }}" target="_blank" rel="noopener noreferrer">লাইভ ডেমো / Demo</a>{% endif %}</p>
     </section>
 
     <!-- Right branding panel -->

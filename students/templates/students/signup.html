@@ -183,6 +183,56 @@
   .btn:hover { transform: translateY(-1px); box-shadow: 0 14px 30px rgba(59, 130, 246, 0.42); }
   .btn:active { transform: translateY(0); }
   .btn[disabled] { opacity: 0.7; cursor: wait; }
+  .btn.ghost {
+    background: #ffffff;
+    color: var(--blue-dark);
+    border: 1.5px solid #c7d9f7;
+    box-shadow: none;
+  }
+  .btn.ghost:hover { background: var(--blue-soft); box-shadow: none; }
+
+  .demo-option {
+    border: 1.5px dashed #bfd4f8;
+    background: #f5f9ff;
+    border-radius: 14px;
+    padding: 12px 14px;
+    margin-bottom: 14px;
+  }
+  .demo-option .demo-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+  .demo-option .demo-title {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--navy);
+  }
+  .demo-option .demo-badge {
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--blue-dark);
+    background: #ffffff;
+    border: 1px solid #c7d9f7;
+    border-radius: 999px;
+    padding: 2px 8px;
+    flex: 0 0 auto;
+  }
+  .demo-option p {
+    font-size: 0.72rem;
+    color: var(--muted);
+    line-height: 1.55;
+    margin: 0;
+  }
+  .demo-option .btn {
+    height: 38px;
+    font-size: 0.78rem;
+    margin-top: 9px;
+  }
 
   .switch { text-align: center; font-size: 0.78rem; color: var(--muted); margin-top: 14px; }
   .switch a { color: var(--blue-dark); font-weight: 700; text-decoration: none; }
@@ -306,6 +356,23 @@
       </p>
       <h1 class="signup-title">শিক্ষক ও স্টাফ নিবন্ধন</h1>
       <p class="form-sub">Teacher &amp; Staff Sign up — অ্যাডমিনের অনুমোদন ছাড়া সাইন ইন করা যাবে না। Staff should select Office, Exam or Accounts as appropriate.</p>
+
+      <div class="demo-option" id="signup-demo-option">
+        <div class="demo-head">
+          <span class="demo-title">সফটওয়্যার ডেমো / Live Demo</span>
+          <span class="demo-badge">Read-only Demo</span>
+        </div>
+        <p>নিবন্ধনের আগে পুরো সফটওয়্যার ঘুরে দেখতে পারেন — মূল সফটওয়্যারের সব আপডেট (যেমন ভর্তি, রেজাল্ট, উপস্থিতি, হিসাব ও সব বিভাগ) ডেমোতেও স্বয়ংক্রিয়ভাবে যুক্ত হয়। ডেমো শুধু দেখার জন্য; পেইড সংস্করণে একই সিস্টেমে ৫–৬টি প্রতিষ্ঠান পরিচালনার সুবিধা রয়েছে।</p>
+        {% if demo_mode %}
+          <a class="btn ghost" href="{% url 'dashboard' %}">ডেমো ড্যাশবোর্ডে ঢুকুন / Open Demo Dashboard</a>
+        {% elif demo_url %}
+          <a class="btn ghost" href="{{ demo_url }}" target="_blank" rel="noopener noreferrer">লাইভ ডেমো দেখুন / Try Live Demo</a>
+        {% endif %}
+      </div>
+
+      {% if demo_mode %}
+        <div class="alert-box warning" role="status">ডেমো শুধু দেখার জন্য — এখানে নতুন নিবন্ধন জমা দেওয়া যাবে না।</div>
+      {% endif %}
 
       {% if limited %}<div class="alert-box warning" role="alert">Too many attempts. Please try again after 15 minutes.</div>{% endif %}
 

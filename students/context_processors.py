@@ -38,6 +38,7 @@ def school_info(request):
     developer_name, copyright_holder = _branding()
     return {
         'demo_mode': getattr(settings, 'DEMO_MODE', False),
+        'demo_url': getattr(settings, 'DEMO_URL', ''),
         'pending_signup_count': pending_signup_count,
         'SCHOOL_INFO': settings.SCHOOL_INFO,
         'DEVELOPER_NAME': developer_name,

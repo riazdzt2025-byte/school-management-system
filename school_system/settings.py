@@ -384,6 +384,15 @@ SCHOOL_INFO = {
 DEVELOPER_NAME = 'riOn Dev'
 COPYRIGHT_HOLDER = 'PKFSC'
 
+# Optional public URL of the separate read-only demo deployment (see docs/DEMO_BN.md).
+# Only http/https or root-relative paths are exposed to templates.
+_raw_demo_url = os.environ.get('DEMO_URL', '').strip()
+DEMO_URL = (
+    _raw_demo_url
+    if _raw_demo_url.startswith(('https://', 'http://', '/'))
+    else ''
+)
+
 # ---------------------------------------------------------------------------
 # Cache for the rate-limit and login-lockout counters (SEC-FU-1)
 #
