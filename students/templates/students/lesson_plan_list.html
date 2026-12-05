@@ -1,0 +1,63 @@
+{% extends 'students/base.html' %}
+
+{% block title %}Lesson Plans - {{ block.super }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Lesson Plans</h1>
+        <div class="subtitle">{% if is_teacher_flow %}Your plans, newest first{% else %}Plans by teachers, newest first{% endif %}</div>
+    </div>
+    {% if perms.students.add_lessonplan %}
+    <a href="{% url 'add_lesson_plan' %}" class="btn btn-navy">+ New Plan</a>
+    {% endif %}
+</div>
+
+{% if messages %}
+    {% for message in messages %}<div class="alert alert-{{ message.tags }}">{{ message }}</div>{% endfor %}
+{% endif %}
+
+<div class="table-card">
+    <div class="card-body d-flex flex-wrap gap-2 justify-content-between align-items-center">
+        <form method="get" action="{% url 'lesson_plan_list' %}" class="d-flex flex-wrap gap-2">
+            <select name="status" class="form-select form-select-sm" style="width:auto;">
+                <option value="">All statuses</option>
+                {% for value, label in status_choices %}
+                <option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+            <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Search topic, class, teacher…" style="min-width:200px">
+            <button class="btn btn-sm btn-outline-navy">Filter</button>
+        </form>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-striped mb-0">
+            <thead>
+                <tr><th>Date</th><th>Topic</th><th>Class</th><th>Subject</th><th>Teacher</th><th>Status</th><th></th></tr>
+            </thead>
+            <tbody>
+                {% for p in plans %}
+                <tr>
+                    <td class="small text-muted">{{ p.lesson_date }}</td>
+                    <td><strong>{{ p.topic }}</strong></td>
+                    <td>Class {{ p.admission_class }}{% if p.section %}-{{ p.section }}{% endif %}</td>
+                    <td class="small">{{ p.subject.name|default:"—" }}</td>
+                    <td class="small">{{ p.teacher.name }}</td>
+                    <td>
+                        {% if p.status == 'APPROVED' %}<span class="badge bg-success">Approved</span>
+                        {% elif p.status == 'SUBMITTED' %}<span class="badge bg-info text-dark">Submitted</span>
+                        {% elif p.status == 'REJECTED' %}<span class="badge bg-danger">Rejected</span>
+                        {% else %}<span class="badge bg-secondary">Draft</span>{% endif %}
+                    </td>
+                    <td><a href="{% url 'lesson_plan_detail' p.pk %}" class="btn btn-sm btn-outline-navy">View</a></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7" class="text-center py-4">No lesson plans yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% include 'students/_pagination.html' %}
+{% endblock %}

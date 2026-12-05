@@ -158,4 +158,36 @@ path('reports/class-section-summary/', views.class_section_summary, name='class_
     # declared above; this second 'employees/' block only served employee_detail).
     path('employees/<int:pk>/', views.employee_detail, name='employee_detail'),
     path('api/subject-requirements/', views.subject_requirements_json, name='subject_requirements_json'),
+
+    # Notice Board (নোটিশ বোর্ড)
+    path('notices/', views.notice_list, name='notice_list'),
+    path('notices/add/', views.add_notice, name='add_notice'),
+    path('notices/<int:pk>/edit/', views.edit_notice, name='edit_notice'),
+    path('notices/<int:pk>/delete/', views.delete_notice, name='delete_notice'),
+    path('notices/<int:pk>/toggle/', views.toggle_notice_publish, name='toggle_notice_publish'),
+
+    # SMS: templates, composer, log (no live gateway yet)
+    path('sms/', views.sms_compose, name='sms_compose'),
+    path('sms/log/', views.sms_log_list, name='sms_log_list'),
+    path('sms/log/<int:pk>/', views.sms_log_detail, name='sms_log_detail'),
+    path('sms/templates/', views.sms_template_list, name='sms_template_list'),
+    path('sms/templates/add/', views.add_sms_template, name='add_sms_template'),
+    path('sms/templates/<int:pk>/edit/', views.edit_sms_template, name='edit_sms_template'),
+    path('sms/templates/<int:pk>/delete/', views.delete_sms_template, name='delete_sms_template'),
+
+    # Class routine (রুটিন)
+    path('routine/', views.routine_grid, name='routine_grid'),
+    path('routine/add/', views.add_routine_slot, name='add_routine_slot'),
+    path('routine/<int:pk>/edit/', views.edit_routine_slot, name='edit_routine_slot'),
+    path('routine/<int:pk>/delete/', views.delete_routine_slot, name='delete_routine_slot'),
+
+    # Lesson plan (পাঠ-সংকল্প)
+    path('lesson-plans/', views.lesson_plan_list, name='lesson_plan_list'),
+    path('lesson-plans/add/', views.add_lesson_plan, name='add_lesson_plan'),
+    path('lesson-plans/<int:pk>/', views.lesson_plan_detail, name='lesson_plan_detail'),
+    path('lesson-plans/<int:pk>/edit/', views.edit_lesson_plan, name='edit_lesson_plan'),
+    path('lesson-plans/<int:pk>/submit/', views.submit_lesson_plan, name='submit_lesson_plan'),
+    path('lesson-plans/<int:pk>/approve/', views.approve_lesson_plan, name='approve_lesson_plan'),
+    path('lesson-plans/<int:pk>/reject/', views.reject_lesson_plan, name='reject_lesson_plan'),
+    path('lesson-plans/<int:pk>/delete/', views.delete_lesson_plan, name='delete_lesson_plan'),
 ]

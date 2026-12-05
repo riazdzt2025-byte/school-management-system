@@ -1,0 +1,22 @@
+{% extends 'students/base.html' %}
+
+{% block title %}Delete Routine Slot - {{ block.super }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div><h1>Delete Routine Slot?</h1></div>
+</div>
+
+<div class="table-card p-4">
+    <p>
+        <strong>Class {{ slot.admission_class }}{% if slot.section %}-{{ slot.section }}{% endif %}</strong>
+        — {{ slot.get_day_display }}, period {{ slot.period }}
+        {% if slot.subject %}({{ slot.subject.name }}){% endif %}
+    </p>
+    <form method="post">
+        {% csrf_token %}
+        <button class="btn btn-danger">Yes, Delete</button>
+        <a href="{% url 'routine_grid' %}?class={{ slot.admission_class|urlencode }}&section={{ slot.section|urlencode }}" class="btn btn-outline-navy">Cancel</a>
+    </form>
+</div>
+{% endblock %}

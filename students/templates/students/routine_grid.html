@@ -1,0 +1,116 @@
+{% extends 'students/base.html' %}
+
+{% block title %}Class Routine - {{ block.super }}{% endblock %}
+
+{% block content %}
+<div class="page-header d-flex flex-wrap gap-2 justify-content-between align-items-start">
+    <div>
+        <h1>Class Routine</h1>
+        <div class="subtitle">Weekly timetable — Saturday to Friday</div>
+    </div>
+    <div class="d-flex gap-2 d-print-none">
+        {% if can_edit %}
+        <a href="{% url 'add_routine_slot' %}?class={{ selected_class|urlencode }}&section={{ selected_section|urlencode }}" class="btn btn-navy">+ Add Slot</a>
+        {% endif %}
+        {% if selected_class %}
+        <a href="?class={{ selected_class|urlencode }}&section={{ selected_section|urlencode }}&print=1" class="btn btn-outline-navy">Print View</a>
+        {% endif %}
+    </div>
+</div>
+
+{% if messages %}
+    {% for message in messages %}<div class="alert alert-{{ message.tags }}">{{ message }}</div>{% endfor %}
+{% endif %}
+
+{% if not print_mode %}
+<div class="table-card mb-3 d-print-none">
+    <div class="card-body">
+        <form method="get" action="{% url 'routine_grid' %}" class="d-flex flex-wrap gap-2 align-items-end">
+            <div>
+                <label class="form-label small mb-1" for="routine-class">Class</label>
+                <select name="class" id="routine-class" class="form-select form-select-sm">
+                    {% for c in class_choices %}
+                    <option value="{{ c.0 }}" {% if c.0 == selected_class %}selected{% endif %}>{{ c.1 }}</option>
+                    {% empty %}
+                    <option value="">No classes yet</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="form-label small mb-1" for="routine-section">Section</label>
+                <select name="section" id="routine-section" class="form-select form-select-sm">
+                    {% for s in section_choices %}
+                    <option value="{{ s }}" {% if s == selected_section %}selected{% endif %}>{% if s %}{{ s }}{% else %}All sections{% endif %}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <button class="btn btn-sm btn-navy">Show</button>
+        </form>
+    </div>
+</div>
+{% endif %}
+
+{% if not selected_class %}
+<div class="table-card p-4 text-center text-muted">
+    No class selected — add a routine slot to get started.
+    {% if can_edit %}<a href="{% url 'add_routine_slot' %}" class="btn btn-navy ms-2">+ Add Slot</a>{% endif %}
+</div>
+{% elif not grid_rows %}
+<div class="table-card p-4 text-center text-muted">
+    No periods planned for this class/section yet.
+    {% if can_edit %}<a href="{% url 'add_routine_slot' %}?class={{ selected_class|urlencode }}&section={{ selected_section|urlencode }}" class="btn btn-navy ms-2">+ Add Slot</a>{% endif %}
+</div>
+{% else %}
+<div class="table-card">
+    <div class="table-responsive">
+        <table class="table table-bordered mb-0 align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th style="width:90px;">Period</th>
+                    {% for d in days %}
+                    <th>{{ d.label }}</th>
+                    {% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in grid_rows %}
+                <tr>
+                    <td class="text-center fw-semibold">P{{ row.period }}</td>
+                    {% for cell in row.cells %}
+                    <td class="small" style="min-width:130px;">
+                        {% if cell.slot %}
+                            <div class="fw-semibold">{{ cell.slot.subject.name|default:"—" }}</div>
+                            {% if cell.slot.teacher %}<div class="text-muted">{{ cell.slot.teacher.name }}</div>{% endif %}
+                            {% if cell.slot.room %}<div class="text-muted">{{ cell.slot.room }}</div>{% endif %}
+                            {% if cell.slot.start_time %}<div class="text-muted">{{ cell.slot.start_time|time:"H:i" }}{% if cell.slot.end_time %}–{{ cell.slot.end_time|time:"H:i" }}{% endif %}</div>{% endif %}
+                            {% if not print_mode %}
+                            <div class="mt-1 d-print-none">
+                                {% if perms.students.change_classroutine %}
+                                <a href="{% url 'edit_routine_slot' cell.slot.pk %}" class="btn btn-sm btn-outline-navy py-0 px-1">Edit</a>
+                                {% endif %}
+                                {% if can_delete %}
+                                <a href="{% url 'delete_routine_slot' cell.slot.pk %}" class="btn btn-sm btn-outline-danger py-0 px-1">✕</a>
+                                {% endif %}
+                            </div>
+                            {% endif %}
+                        {% else %}
+                            {% if can_edit and not print_mode %}
+                            <a href="{% url 'add_routine_slot' %}?class={{ selected_class|urlencode }}&section={{ selected_section|urlencode }}&day={{ cell.day|urlencode }}&period={{ row.period }}" class="text-muted text-decoration-none d-print-none" title="Add slot">＋</a>
+                            {% endif %}
+                        {% endif %}
+                    </td>
+                    {% endfor %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+{% if print_mode %}
+<a href="?class={{ selected_class|urlencode }}&section={{ selected_section|urlencode }}" class="btn btn-outline-navy mt-3 d-print-none">Back to grid</a>
+{% else %}
+<a href="{% url 'dashboard' %}" class="btn btn-outline-navy mt-3 d-print-none">Back</a>
+{% endif %}
+{% endblock %}

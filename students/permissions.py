@@ -24,6 +24,11 @@ def _group_permission_map():
         SalarySheet,
         AttendanceRecord,
         TeacherAssignment,
+        Notice,
+        SmsTemplate,
+        SmsMessage,
+        ClassRoutine,
+        LessonPlan,
     )
 
     return {
@@ -34,6 +39,8 @@ def _group_permission_map():
             (Certificate, ['add', 'change', 'delete']),
             (PromotionBatch, ['add', 'change', 'view']),
             (StudentPromotionHistory, ['add', 'view']),
+            # School-wide announcements.
+            (Notice, ['view']),
         ],
         'Office': [
             (AdmissionApplication, ['add', 'change', 'view']),
@@ -74,6 +81,14 @@ def _group_permission_map():
             # change permission is what the correction view enforces; every
             # correction writes an AuditLog row.
             (AttendanceRecord, ['add', 'change', 'view']),
+            # Notice board + SMS + routine + lesson plans are office workflows:
+            # the office publishes notices, composes SMS, builds the timetable
+            # and decides lesson-plan approvals.
+            (Notice, ['add', 'change', 'delete', 'view']),
+            (SmsTemplate, ['add', 'change', 'delete', 'view']),
+            (SmsMessage, ['add', 'view']),
+            (ClassRoutine, ['add', 'change', 'delete', 'view']),
+            (LessonPlan, ['add', 'change', 'delete', 'view']),
         ],
         'Subjects': [
             (Subject, ['add', 'change', 'delete']),
@@ -81,6 +96,9 @@ def _group_permission_map():
             # Subjects users manage the subject master and may inspect where
             # subjects are assigned. No write access to assignments.
             (SubjectRequirement, ['view']),
+            # School-wide announcements + the timetable the subjects appear in.
+            (Notice, ['view']),
+            (ClassRoutine, ['view']),
         ],
         'Exam': [
             (Student, ['view']),
@@ -98,6 +116,8 @@ def _group_permission_map():
             # The exam department submits a correction and decides on one; only
             # its approval writes the corrected mark into the register.
             (MarkCorrectionRequest, ['add', 'change', 'view']),
+            # School-wide announcements.
+            (Notice, ['view']),
             # Mark Evaluation (নম্বর বণ্টন) is per Institution + Class + Exam
             # Type, i.e. exactly the exam department's job: it decides Full
             # Marks / CQ / MCQ / Practical / pass % and which subjects count.
@@ -110,6 +130,8 @@ def _group_permission_map():
             (EmployeeStatusLog, ['add', 'view']),
             # EM-01: HR owns the teacher assignment registry.
             (TeacherAssignment, ['add', 'change', 'delete', 'view']),
+            # Staff-wide announcements.
+            (Notice, ['view']),
         ],
         'Accounts': [
             (Student, ['view']),
@@ -122,6 +144,8 @@ def _group_permission_map():
             # Read-only: Accounts also enters marks, so its "Go to Subject
             # Assignments" workflow links keep working.
             (SubjectRequirement, ['view']),
+            # School-wide announcements.
+            (Notice, ['view']),
         ],
         'Teacher': [
             # A teacher needs the class roll, the subjects and their own
@@ -139,9 +163,16 @@ def _group_permission_map():
             # No 'add': the office files, the teacher signs. Approving or
             # rejecting is gated to the Exam department in the view as well.
             (MarkCorrectionRequest, ['change', 'view']),
+            # The weekly timetable and the notice board are what a teacher
+            # reads before class; plans are filed (add/change) but never
+            # deleted — the approval history is the office's record.
+            (ClassRoutine, ['view']),
+            (Notice, ['view']),
+            (LessonPlan, ['add', 'change', 'view']),
         ],
         'Audit': [
             (AuditLog, ['view']),
+            (Notice, ['view']),
         ],
     }
 

@@ -12,6 +12,7 @@ from .models import (
     Employee, MoneyReceipt, Voucher, SalarySheet, AttendanceRecord,
     AdmissionApplication, SectionCapacity, TeacherAssignment,
     MarkCorrectionRequest, MARK_PARTS,
+    Notice, SmsTemplate, ClassRoutine, LessonPlan,
     RELIGION_CHOICES, student_religion,
     normalize_guardian_contact, validate_guardian_contact,
     current_academic_session, display_teacher_number, normalize_teacher_number,
@@ -1517,3 +1518,294 @@ class TeacherAssignmentForm(forms.ModelForm):
                     f'{admission_class} ({section or "all sections"}) in {cleaned["session"]}.',
                 )
         return cleaned
+
+
+# ---------------- Notice Board / SMS / Routine / Lesson plan ---------------
+
+def _class_display_pairs(classes):
+    """``('5', 'Class 5')`` pairs, numerically ordered when possible."""
+    unique = {str(c) for c in classes if str(c)}
+    ordered = sorted(
+        unique,
+        key=lambda c: (not c.isdigit(), int(c) if c.isdigit() else 0, c),
+    )
+    return [(c, c if not c.isdigit() else f'Class {int(c)}') for c in ordered]
+
+
+def _institution_class_pairs(institution):
+    """Class choices for a routine/lesson-plan form (institution's own list)."""
+    classes = institution.get_class_list() if institution is not None else []
+    if not classes:
+        classes = [str(i) for i in range(1, 13)]
+    return _class_display_pairs(classes)
+
+
+def _resolve_form_institution(instance, data, initial):
+    """The institution whose class list a bound/unbound form should show.
+
+    Precedence mirrors ExamForm: posted value, then initial (the session's
+    selected institution), then the bound instance's own institution.
+    """
+    value = (data or {}).get('institution') if data else None
+    if not value and initial:
+        value = initial.get('institution')
+    if value is not None and hasattr(value, 'pk'):
+        return value
+    if instance is not None and instance.pk and instance.institution_id:
+        return instance.institution
+    if not value:
+        return None
+    try:
+        return Institution.objects.filter(pk=value).first()
+    except (ValueError, TypeError):
+        return None
+
+
+class NoticeForm(forms.ModelForm):
+    """Create/edit a notice-board entry; scoped users pick their own branch."""
+
+    class Meta:
+        model = Notice
+        fields = [
+            'institution', 'title', 'body', 'audience', 'for_class',
+            'publish_on', 'expires_on', 'is_published',
+        ]
+        widgets = {
+            'institution': forms.Select(attrs={'class': 'form-select'}),
+            'title': forms.TextInput(attrs={
+                'class': 'form-control',
+                'placeholder': 'e.g. Half-yearly exam schedule',
+            }),
+            'body': forms.Textarea(attrs={'class': 'form-control', 'rows': 6}),
+            'audience': forms.Select(attrs={'class': 'form-select'}),
+            'for_class': forms.TextInput(attrs={
+                'class': 'form-control',
+                'placeholder': 'e.g. 9 (leave blank for all classes)',
+            }),
+            'publish_on': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
+            'expires_on': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
+            'is_published': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        user = kwargs.pop('user', None)
+        super().__init__(*args, **kwargs)
+        self.allowed_institution_ids = _allowed_institution_ids(user)
+        if self.allowed_institution_ids is not None:
+            self.fields['institution'].queryset = Institution.objects.filter(
+                pk__in=self.allowed_institution_ids,
+            )
+            # A scoped clerk must bind the notice to a branch they hold — a
+            # NULL-institution row would vanish from their own list.
+            self.fields['institution'].required = True
+
+    def clean(self):
+        cleaned = super().clean()
+        publish_on = cleaned.get('publish_on')
+        expires_on = cleaned.get('expires_on')
+        if publish_on and expires_on and expires_on < publish_on:
+            self.add_error('expires_on', 'Expiry must be on or after the publish date.')
+        return cleaned
+
+
+class SmsTemplateForm(forms.ModelForm):
+    """Reusable SMS wording. No gateway — templates only store text."""
+
+    class Meta:
+        model = SmsTemplate
+        fields = ['institution', 'name', 'body']
+        widgets = {
+            'institution': forms.Select(attrs={'class': 'form-select'}),
+            'name': forms.TextInput(attrs={
+                'class': 'form-control',
+                'placeholder': 'e.g. Fee reminder',
+            }),
+            'body': forms.Textarea(attrs={
+                'class': 'form-control', 'rows': 4,
+                'placeholder': 'Message text the composer can start from…',
+            }),
+        }
+
+    def __init__(self, *args, **kwargs):
+        user = kwargs.pop('user', None)
+        super().__init__(*args, **kwargs)
+        self.allowed_institution_ids = _allowed_institution_ids(user)
+        if self.allowed_institution_ids is not None:
+            self.fields['institution'].queryset = Institution.objects.filter(
+                pk__in=self.allowed_institution_ids,
+            )
+            self.fields['institution'].required = True
+
+
+class SmsComposeForm(forms.Form):
+    """Pick a class, write the text, record the broadcast in the log.
+
+    Nothing is sent — with no gateway configured the form resolves the class's
+    guardian numbers and saves one ``SmsMessage`` row for the log.
+    """
+
+    institution = forms.ModelChoiceField(
+        label='Institution', queryset=Institution.objects.all(), required=False,
+        widget=forms.Select(attrs={'class': 'form-select'}),
+    )
+    template = forms.ModelChoiceField(
+        label='Start from template', queryset=SmsTemplate.objects.all(),
+        required=False, widget=forms.Select(attrs={'class': 'form-select'}),
+    )
+    title = forms.CharField(
+        label='Title (for the log)', required=False, max_length=150,
+        widget=forms.TextInput(attrs={
+            'class': 'form-control', 'placeholder': 'e.g. Exam fee reminder',
+        }),
+    )
+    admission_class = forms.ChoiceField(
+        label='Class', widget=forms.Select(attrs={'class': 'form-select'}),
+    )
+    section = forms.CharField(
+        label='Section', required=False, max_length=5,
+        widget=forms.TextInput(attrs={
+            'class': 'form-control', 'placeholder': 'Blank = all sections',
+        }),
+    )
+    body = forms.CharField(
+        label='Message', widget=forms.Textarea(attrs={
+            'class': 'form-control', 'rows': 5,
+            'placeholder': 'Write the SMS text…',
+        }),
+    )
+
+    def __init__(self, *args, **kwargs):
+        user = kwargs.pop('user', None)
+        super().__init__(*args, **kwargs)
+        allowed = _allowed_institution_ids(user)
+        if allowed is not None:
+            self.fields['institution'].queryset = Institution.objects.filter(
+                pk__in=allowed,
+            )
+            self.fields['institution'].required = True
+        template_qs = SmsTemplate.objects.all()
+        students = Student.objects.filter(status='ACTIVE', is_archived=False)
+        if allowed is not None:
+            template_qs = template_qs.filter(institution_id__in=allowed)
+            students = students.filter(institution_id__in=allowed)
+        self.fields['template'].queryset = template_qs
+        institution = _resolve_form_institution(None, self.data, self.initial)
+        if institution is not None:
+            students = students.filter(institution=institution)
+        classes = students.values_list('admission_class', flat=True).distinct()
+        self.fields['admission_class'].choices = [
+            ('', '— select class —'),
+        ] + _class_display_pairs(classes)
+
+
+class ClassRoutineForm(forms.ModelForm):
+    """One timetable slot: class/section/day/period + who/what teaches it."""
+
+    class Meta:
+        model = ClassRoutine
+        fields = [
+            'institution', 'admission_class', 'section', 'day', 'period',
+            'subject', 'teacher', 'room', 'start_time', 'end_time',
+        ]
+        widgets = {
+            'institution': forms.Select(attrs={'class': 'form-select'}),
+            'admission_class': forms.Select(attrs={'class': 'form-select'}),
+            'section': forms.TextInput(attrs={
+                'class': 'form-control', 'placeholder': 'e.g. A (blank = all sections)',
+            }),
+            'day': forms.Select(attrs={'class': 'form-select'}),
+            'period': forms.NumberInput(attrs={
+                'class': 'form-control', 'min': '1', 'max': '30',
+            }),
+            'subject': forms.Select(attrs={'class': 'form-select'}),
+            'teacher': forms.Select(attrs={'class': 'form-select'}),
+            'room': forms.TextInput(attrs={
+                'class': 'form-control', 'placeholder': 'e.g. Room 101 (optional)',
+            }),
+            'start_time': forms.TimeInput(attrs={'class': 'form-control', 'type': 'time'}),
+            'end_time': forms.TimeInput(attrs={'class': 'form-control', 'type': 'time'}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        user = kwargs.pop('user', None)
+        super().__init__(*args, **kwargs)
+        allowed = _allowed_institution_ids(user)
+        if allowed is not None:
+            self.fields['institution'].queryset = Institution.objects.filter(
+                pk__in=allowed,
+            )
+            self.fields['institution'].required = True
+        institution = _resolve_form_institution(self.instance, self.data, self.initial)
+        self.fields['admission_class'].choices = [
+            ('', '— select class —'),
+        ] + _institution_class_pairs(institution)
+        teachers = Employee.objects.filter(status='ACTIVE').order_by('name')
+        if allowed is not None:
+            teachers = teachers.filter(institution_id__in=allowed)
+        self.fields['teacher'].queryset = teachers
+
+    def clean_period(self):
+        period = self.cleaned_data.get('period')
+        if period is not None and not (1 <= period <= 30):
+            raise forms.ValidationError('Period must be between 1 and 30.')
+        return period
+
+    def clean(self):
+        cleaned = super().clean()
+        start = cleaned.get('start_time')
+        end = cleaned.get('end_time')
+        if start and end and end <= start:
+            self.add_error('end_time', 'End time must be after the start time.')
+        return cleaned
+
+
+class LessonPlanForm(forms.ModelForm):
+    """A dated lesson plan. Teachers file their own; the office assigns others.
+
+    The teacher flow pops ``institution``/``teacher`` in the view (both are
+    forced from the session/login), so this form only validates them when the
+    office department is driving it.
+    """
+
+    class Meta:
+        model = LessonPlan
+        fields = [
+            'institution', 'teacher', 'lesson_date', 'admission_class',
+            'section', 'subject', 'topic', 'details',
+        ]
+        widgets = {
+            'institution': forms.Select(attrs={'class': 'form-select'}),
+            'teacher': forms.Select(attrs={'class': 'form-select'}),
+            'lesson_date': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
+            'admission_class': forms.Select(attrs={'class': 'form-select'}),
+            'section': forms.TextInput(attrs={
+                'class': 'form-control', 'placeholder': 'e.g. A (blank = all sections)',
+            }),
+            'subject': forms.Select(attrs={'class': 'form-select'}),
+            'topic': forms.TextInput(attrs={
+                'class': 'form-control',
+                'placeholder': 'e.g. গুণ ও ভাগ — অধ্যায় ৩',
+            }),
+            'details': forms.Textarea(attrs={
+                'class': 'form-control', 'rows': 4,
+                'placeholder': 'Teaching method, materials, homework… (optional)',
+            }),
+        }
+
+    def __init__(self, *args, **kwargs):
+        user = kwargs.pop('user', None)
+        super().__init__(*args, **kwargs)
+        allowed = _allowed_institution_ids(user)
+        if allowed is not None:
+            self.fields['institution'].queryset = Institution.objects.filter(
+                pk__in=allowed,
+            )
+            self.fields['institution'].required = True
+        institution = _resolve_form_institution(self.instance, self.data, self.initial)
+        self.fields['admission_class'].choices = [
+            ('', '— select class —'),
+        ] + _institution_class_pairs(institution)
+        teachers = Employee.objects.filter(status='ACTIVE').order_by('name')
+        if allowed is not None:
+            teachers = teachers.filter(institution_id__in=allowed)
+        self.fields['teacher'].queryset = teachers

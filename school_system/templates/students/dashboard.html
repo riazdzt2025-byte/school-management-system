@@ -124,7 +124,7 @@
         </div>
     </div>
 
-    {% if perms.students.add_student or perms.students.view_admissionapplication or perms.students.add_exammark or perms.students.add_exam or perms.students.add_moneyreceipt %}
+    {% if perms.students.add_student or perms.students.view_admissionapplication or perms.students.add_exammark or perms.students.add_exam or perms.students.add_moneyreceipt or perms.students.view_notice %}
     <div class="table-card mt-4">
         <div class="card-body">
             <h2 class="h5 mb-3">Quick actions</h2>
@@ -144,6 +144,31 @@
                 {% if perms.students.add_moneyreceipt %}
                     <a href="{% url 'add_money_receipt' %}" class="btn btn-navy"><i class="bi bi-receipt me-1"></i>New Receipt</a>
                 {% endif %}
+                {% if perms.students.view_notice %}
+                    <a href="{% url 'notice_list' %}" class="btn btn-navy"><i class="bi bi-megaphone-fill me-1"></i>Notice Board</a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if dashboard_notices %}
+    <div class="table-card mt-4">
+        <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2 class="h5 mb-0"><i class="bi bi-megaphone-fill me-1"></i>Notice Board</h2>
+                <a href="{% url 'notice_list' %}" class="btn btn-sm btn-outline-navy">All notices</a>
+            </div>
+            <div class="d-grid gap-2">
+                {% for n in dashboard_notices %}
+                <div class="border rounded p-3">
+                    <div class="d-flex flex-wrap gap-2 justify-content-between">
+                        <strong>{{ n.title }}</strong>
+                        <span class="small text-muted">{{ n.publish_on }}</span>
+                    </div>
+                    <div class="small text-muted mt-1">{{ n.body|truncatechars:220 }}</div>
+                </div>
+                {% endfor %}
             </div>
         </div>
     </div>
