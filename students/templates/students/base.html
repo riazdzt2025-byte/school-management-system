@@ -353,6 +353,12 @@
         </div>
     </div>
 
+    {% if demo_mode %}
+    <div class="alert alert-warning d-print-none" role="status">
+        <strong>ডেমো সংস্করণ:</strong> এখানে কেবল নমুনা তথ্য দেখানো হচ্ছে; পরিবর্তন সংরক্ষণ করা যাবে না।
+        পেইড সংস্করণে একই সিস্টেমে ৫–৬টি প্রতিষ্ঠান পরিচালনার সুবিধা রয়েছে।
+    </div>
+    {% endif %}
     {% block content %}{% endblock %}
 
     <footer class="developer-credit d-print-none">
