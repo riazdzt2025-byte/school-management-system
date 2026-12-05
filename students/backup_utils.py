@@ -349,6 +349,29 @@ def backup_postgres(dest: Path) -> int:
     return dest.stat().st_size
 
 
+def pg_restore_stderr_is_version_skew(stderr: str) -> bool:
+    """True when ``pg_restore``'s only complaint is the benign GUC skew.
+
+    ``pg_dump`` 17+ writes ``SET transaction_timeout = 0;`` into the archive;
+    a server older than 17 answers ``unrecognized configuration parameter``
+    and ``pg_restore`` exits non-zero with "errors ignored on restore: 1"
+    while every other statement restored fine. That skew is a client/server
+    version mismatch, not data loss — but *any* other error line keeps the
+    strict raise-the-world behaviour, so a genuinely broken restore still
+    fails loudly.
+    """
+    error_lines = [
+        line for line in (stderr or "").splitlines()
+        if "pg_restore: error:" in line
+    ]
+    if not error_lines:
+        return False
+    return all(
+        'unrecognized configuration parameter "transaction_timeout"' in line
+        for line in error_lines
+    )
+
+
 def archive_media(media_root: Path | None, dest: Path) -> tuple[bool, int]:
     """Tarball the media tree (``.tar.gz``).
 
