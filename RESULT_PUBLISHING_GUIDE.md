@@ -54,8 +54,8 @@ Pick Institution + Class + Exam Type, then per subject:
 | CQ / MCQ | Split of the written paper. Blank = no such part |
 | Practical | Practical marks (e.g. Physics 75 + 25). Blank = no practical |
 | Weekly Test | Only for exam types that carry one (Mid Term) |
-| Pass % | Pass mark as a percentage of Full Marks; 40 is the SSC rule |
-| Pass Marks | Read-only result of the above |
+| Pass % | Configured percentage; subject results use at least 40% overall, or this value if higher |
+| Pass Marks | Read-only mark calculated from the configured percentage |
 | Parts total | Green when the parts add up to Full Marks, **red when they do not** |
 | Each part must pass | See the pass rules below |
 
@@ -69,10 +69,11 @@ Notes:
 
 ## 2. Pass rules
 
-A subject passes when **both** hold, unless you tick *Each part must pass*:
-
-1. total obtained ≥ Full Marks × Pass % ;
-2. nothing is configured-but-missing.
+A subject passes when its total is at least 40% of Full Marks and also reaches
+the configured Pass % if that is higher. The grading scale has no D: below
+40% is F and 40–49% is C. This minimum also applies to legacy settings below
+40%; already-published results are calculated again under the current rule.
+Configured parts only affect pass/fail when *Each part must pass* is ticked.
 
 With **Each part must pass** ticked, every configured part must reach its own pass
 mark (`part max × Pass %`): with Physics 75 + 25 at 40%, a student needs 30 in
@@ -80,9 +81,8 @@ theory **and** 10 in practical. Failing any part makes the whole subject **F** w
 0.00 points — the total does not save it, and the student's result becomes Fail with
 GPA 0.00.
 
-A part that is configured but left blank for a student **counts as a failed part**.
-That is the difference between "student did not sit the practical" and "we forgot to
-enter the practical": both are missing marks, and neither may be read as a pass.
+A configured part left blank counts as a failed part. It fails the subject
+only when *Each part must pass* is enabled; otherwise the overall total decides.
 
 **A subject with no mark entered *for that student* fails them** (the NCTB/SSC
 reading): the result sheet prints **AB** (Absent), never a 0, but the subject is

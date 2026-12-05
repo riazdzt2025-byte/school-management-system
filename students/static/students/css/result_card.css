@@ -141,7 +141,7 @@ body.result-card-page {
     justify-content: space-between;
     min-width: 0;
     overflow: hidden;
-    background: linear-gradient(118deg, #263675 0%, #394990 58%, #596ab0 100%);
+    background: linear-gradient(118deg, #3c508d 0%, #4c609d 58%, #596da5 100%);
     color: #fff;
 }
 
