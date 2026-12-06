@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bad Request (400) — Principal Kazi Faruky School And College</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    font-family: 'Hind Siliguri', system-ui, sans-serif; color: #0f172a;
+    background: linear-gradient(180deg, #f2f7ff 0%, #e9f1fc 100%); padding: 24px 16px;
+  }
+  .card {
+    width: 100%; max-width: 560px; background: #ffffff; border: 1px solid #dfe8f5;
+    border-radius: 18px; box-shadow: 0 24px 70px rgba(30, 58, 138, 0.14);
+    padding: 36px 32px; text-align: center;
+  }
+  .code { font-size: 0.8rem; font-weight: 700; letter-spacing: 0.14em; color: #1d4ed8; text-transform: uppercase; }
+  h1 { font-size: 1.6rem; color: #1e3a8a; margin: 10px 0 8px; }
+  p { color: #64748b; line-height: 1.6; margin-bottom: 12px; }
+  .hint {
+    background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px;
+    padding: 14px 16px; text-align: left; font-size: 0.92rem;
+  }
+  .hint code { background: #eaf2ff; border-radius: 6px; padding: 1px 6px; font-size: 0.85rem; }
+  a.button {
+    display: inline-block; margin-top: 20px; background: #1e3a8a; color: #ffffff;
+    text-decoration: none; font-weight: 600; border-radius: 10px; padding: 12px 26px;
+  }
+  a.button:hover { background: #1d4ed8; }
+</style>
+</head>
+<body>
+  <main class="card">
+    <div class="code">Error 400</div>
+    <h1>Bad Request</h1>
+    <p>দুঃখিত, অনুরোধটি গ্রহণ করা যায়নি।<br>
+    Sorry, this request could not be processed.</p>
+    <div class="hint">
+      এই ত্রুটিটি সাধারণত তখন হয় যখন সাইটের হোস্টনামটি অনুমোদিত তালিকায়
+      (<code>ALLOWED_HOSTS</code>) নেই। আপনি সাইটের মালিক হলে Render-এর
+      <strong>Environment</strong>-এ <code>ALLOWED_HOSTS</code> শুধু হোস্টনাম হিসেবে
+      দিন (শুরুতে <code>https://</code> বা শেষে <code>/</code> ছাড়া) — অথবা
+      সর্বশেষ কমিটটি পুনরায় deploy করুন; Render-এ হোস্টনামটি এখন স্বয়ংক্রিয়ভাবে
+      যোগ হয়।
+    </div>
+    <a class="button" href="/login/">সাইন ইন করুন · Sign in</a>
+  </main>
+</body>
+</html>

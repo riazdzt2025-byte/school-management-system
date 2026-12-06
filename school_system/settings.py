@@ -41,12 +41,113 @@ if not DEBUG:
         )
 
 # ALLOWED_HOSTS: comma-separated list via env var, e.g. "myapp.onrender.com,mydomain.com"
-_allowed_hosts = os.environ.get('ALLOWED_HOSTS', '')
-ALLOWED_HOSTS = [h.strip() for h in _allowed_hosts.split(',') if h.strip()] or ['*']
 # CSRF_TRUSTED_ORIGINS: comma-separated origins including scheme,
 # e.g. "https://myapp.onrender.com,https://*.e2b.app"
-_csrf_origins = os.environ.get('CSRF_TRUSTED_ORIGINS', '')
-CSRF_TRUSTED_ORIGINS = [o.strip() for o in _csrf_origins.split(',') if o.strip()]
+#
+# Both are parsed forgivingly, and the service's own Render hostname is added
+# automatically. This fixes the "Bad Request (400)" on a newly created Render
+# service (e.g. school-management-system-1-47lx.onrender.com): with
+# DEBUG=False Django rejects any Host that is not in ALLOWED_HOSTS, and the
+# usual causes are all manual-config mistakes —
+#   * ALLOWED_HOSTS copied from the *other* service (the production hostname
+#     school-management-system-27mn.onrender.com pasted into the demo/new
+#     service, whose hostname is different), or
+#   * a full URL pasted instead of a bare hostname
+#     ("https://school-management-system-1-47lx.onrender.com/" — note the
+#     scheme and trailing slash — never matches a Host header), or
+#   * ALLOWED_HOSTS left unset on the new service but a stale value saved
+#     during setup.
+# The old production service kept working through all of this only because it
+# has no ALLOWED_HOSTS at all and fell back to ['*'].
+#
+# Render sets RENDER_EXTERNAL_HOSTNAME (bare hostname) and
+# RENDER_EXTERNAL_URL (https://<hostname>) automatically for every web
+# service, so the correct host is always known here with no dashboard typing:
+# it is appended to ALLOWED_HOSTS / CSRF_TRUSTED_ORIGINS even when a manual
+# ALLOWED_HOSTS is stale or malformed. Manual entries are still honoured
+# (custom domains etc.) after cleaning them to bare hostnames. Off Render
+# (local dev, previews) nothing changes: unset env keeps the ['*'] dev
+# fallback, which students.E016 still flags under `check --deploy`.
+def _clean_allowed_host(entry):
+    """Normalize one ALLOWED_HOSTS entry to a bare hostname pattern.
+
+    Accepts the forms people actually paste into the Render dashboard —
+    ``host``, ``host:port``, ``https://host/``, ``https://user@host/path``,
+    ``*.host`` (Django's subdomain wildcard is a leading dot) — and returns
+    the bare pattern Django compares Host headers against. ``*`` (allow all)
+    and leading-dot subdomain patterns pass through unchanged.
+    """
+    from urllib.parse import urlsplit
+
+    entry = (entry or '').strip().strip('\'"')
+    if not entry or entry == '*':
+        return entry
+    if '://' in entry:
+        entry = urlsplit(entry).netloc
+    # Drop any path/query/fragment pasted after the hostname.
+    entry = entry.split('/')[0].split('?')[0].split('#')[0].strip()
+    # Drop userinfo ("user@host") if present.
+    entry = entry.rsplit('@', 1)[-1]
+    if entry.startswith('['):
+        # IPv6 literal: keep "[::1]", drop a trailing ":port".
+        closing = entry.find(']')
+        if closing != -1:
+            entry = entry[:closing + 1]
+    elif ':' in entry:
+        entry = entry.split(':', 1)[0]
+    if entry.startswith('*.'):
+        entry = entry[1:]  # Django subdomain wildcard: ".example.com"
+    if len(entry) > 1 and entry.endswith('.'):
+        entry = entry.rstrip('.')
+    return entry.strip().lower()
+
+
+def _clean_csrf_origin(entry):
+    """Normalize one CSRF_TRUSTED_ORIGINS entry to ``scheme://host``.
+
+    A bare hostname pasted without a scheme gets ``https://`` (Django
+    requires a scheme); a trailing slash or path is dropped, since an
+    origin has neither. Wildcard-subdomain origins (``https://*.host``),
+    which Django does support here, pass through unchanged.
+    """
+    from urllib.parse import urlsplit
+
+    entry = (entry or '').strip().strip('\'"')
+    if not entry:
+        return ''
+    if '://' not in entry:
+        entry = 'https://' + entry.lstrip('/')
+    parts = urlsplit(entry)
+    if parts.scheme and parts.netloc:
+        netloc = parts.netloc.rsplit('@', 1)[-1].lower()
+        return f'{parts.scheme.lower()}://{netloc}'
+    return entry.rstrip('/')
+
+
+_render_hostname = _clean_allowed_host(os.environ.get('RENDER_EXTERNAL_HOSTNAME', ''))
+_render_origin = _clean_csrf_origin(os.environ.get('RENDER_EXTERNAL_URL', '')) or (
+    f'https://{_render_hostname}' if _render_hostname else ''
+)
+
+_allowed_hosts = [
+    _clean_allowed_host(h)
+    for h in os.environ.get('ALLOWED_HOSTS', '').split(',')
+]
+ALLOWED_HOSTS = [h for h in _allowed_hosts if h]
+if not ALLOWED_HOSTS:
+    # On Render the explicit hostname replaces the dev fallback (and passes
+    # students.E016); everywhere else the previous ['*'] behaviour is kept.
+    ALLOWED_HOSTS = [_render_hostname] if _render_hostname else ['*']
+if _render_hostname and _render_hostname not in ALLOWED_HOSTS and '*' not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(_render_hostname)
+
+CSRF_TRUSTED_ORIGINS = [
+    _clean_csrf_origin(o)
+    for o in os.environ.get('CSRF_TRUSTED_ORIGINS', '').split(',')
+]
+CSRF_TRUSTED_ORIGINS = [o for o in CSRF_TRUSTED_ORIGINS if o]
+if _render_origin and _render_origin not in CSRF_TRUSTED_ORIGINS:
+    CSRF_TRUSTED_ORIGINS.append(_render_origin)
 
 # HTTPS behind a reverse proxy (Render, Nginx, Caddy).
 #
