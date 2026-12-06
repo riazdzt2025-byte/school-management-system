@@ -5,6 +5,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 import os
+import re
 from pathlib import Path
 import dj_database_url
 
@@ -42,7 +43,15 @@ if not DEBUG:
 
 # ALLOWED_HOSTS: comma-separated list via env var, e.g. "myapp.onrender.com,mydomain.com"
 _allowed_hosts = os.environ.get('ALLOWED_HOSTS', '')
-ALLOWED_HOSTS = [h.strip() for h in _allowed_hosts.split(',') if h.strip()] or ['*']
+ALLOWED_HOSTS = [h.strip() for h in _allowed_hosts.split(',') if h.strip()]
+# Render supplies the service's own public hostname. Include this exact host
+# even when ALLOWED_HOSTS names an older deployment or custom domain. Do not
+# trust arbitrary patterns, URLs or a blanket .onrender.com wildcard here.
+_render_hostname = os.environ.get('RENDER_EXTERNAL_HOSTNAME', '').strip().lower()
+if re.fullmatch(r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.onrender\.com', _render_hostname):
+    if _render_hostname not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(_render_hostname)
+ALLOWED_HOSTS = ALLOWED_HOSTS or ['*']
 # CSRF_TRUSTED_ORIGINS: comma-separated origins including scheme,
 # e.g. "https://myapp.onrender.com,https://*.e2b.app"
 _csrf_origins = os.environ.get('CSRF_TRUSTED_ORIGINS', '')
