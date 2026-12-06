@@ -10,4 +10,8 @@ DEMO_MODE = True
 DATABASES = {'default': {'ENGINE': 'django.db.backends.sqlite3', 'NAME': BASE_DIR / 'demo.sqlite3'}}  # noqa: F405
 MEDIA_ROOT = BASE_DIR / 'demo_media'  # noqa: F405
 EMAIL_BACKEND = 'django.core.mail.backends.locmem.EmailBackend'
-MIDDLEWARE = MIDDLEWARE + ['students.demo.DemoMiddleware']  # noqa: F405
+# Allow the read-only demo to render inside live preview / embedded iframes.
+MIDDLEWARE = [m for m in MIDDLEWARE if m != 'django.middleware.clickjacking.XFrameOptionsMiddleware'] + [  # noqa: F405
+    'students.demo.DemoMiddleware',
+]
+

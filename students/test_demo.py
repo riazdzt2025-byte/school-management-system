@@ -26,6 +26,7 @@ class DemoTests(TestCase):
         ]:
             response = self.client.get(url)
             self.assertEqual(response.status_code, 200)
+            self.assertNotIn('X-Frame-Options', response.headers)
             self.assertContains(response, 'ডেমো সংস্করণ')
             self.assertContains(response, '৫–৬টি প্রতিষ্ঠান')
         self.assertFalse(get_user_model().objects.get(username='demo').has_usable_password())
