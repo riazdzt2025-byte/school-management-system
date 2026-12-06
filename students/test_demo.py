@@ -14,6 +14,13 @@ class DemoTests(TestCase):
         call_command('seed_demo', verbosity=0)
         call_command('seed_demo', verbosity=0)
 
+    def test_demo_uses_in_memory_mailer_without_legacy_email_setting(self):
+        self.assertEqual(
+            settings.MAILERS['default']['BACKEND'],
+            'django.core.mail.backends.locmem.EmailBackend',
+        )
+        self.assertFalse(settings.is_overridden('EMAIL_BACKEND'))
+
     def test_demo_uses_real_pages_and_fictional_accounts_data(self):
         self.assertEqual(Student.objects.count(), 1)
         self.assertEqual(MoneyReceipt.objects.count(), 1)

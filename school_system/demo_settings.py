@@ -9,7 +9,13 @@ from .settings import *  # noqa: F403,F401,E402
 DEMO_MODE = True
 DATABASES = {'default': {'ENGINE': 'django.db.backends.sqlite3', 'NAME': BASE_DIR / 'demo.sqlite3'}}  # noqa: F405
 MEDIA_ROOT = BASE_DIR / 'demo_media'  # noqa: F405
-EMAIL_BACKEND = 'django.core.mail.backends.locmem.EmailBackend'
+# Keep demo email in memory using Django 6+'s MAILERS setting. Do not set the
+# deprecated EMAIL_BACKEND alongside MAILERS; Django 6.1 rejects that conflict.
+MAILERS = {
+    'default': {
+        'BACKEND': 'django.core.mail.backends.locmem.EmailBackend',
+    },
+}
 # Allow the read-only demo to render inside live preview / embedded iframes.
 MIDDLEWARE = [m for m in MIDDLEWARE if m != 'django.middleware.clickjacking.XFrameOptionsMiddleware'] + [  # noqa: F405
     'students.demo.DemoMiddleware',
