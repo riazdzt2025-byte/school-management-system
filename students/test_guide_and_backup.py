@@ -177,7 +177,11 @@ class BackupPageTests(TestCase):
             media = root / 'media'
             media.mkdir()
             with mock.patch.dict(os.environ, {'P0B_BACKUP_ROOT': str(root / 'backups')}):
-                with mock.patch.object(bak, 'sqlite_path', return_value=live_db):
+                # Force the SQLite branch on every CI engine: on the Postgres
+                # job db_engine() would otherwise drive a real pg_dump of the
+                # test database (and produce db.dump, not db.sqlite3).
+                with mock.patch.object(bak, 'db_engine', return_value='sqlite'), \
+                        mock.patch.object(bak, 'sqlite_path', return_value=live_db):
                     with override_settings(MEDIA_ROOT=str(media)):
                         self.client.force_login(self.superuser)
                         response = self.client.post(reverse('backup_home'))
