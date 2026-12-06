@@ -7,7 +7,8 @@ Django-এর `ALLOWED_HOSTS`-এ ব্রাউজারের হোস্ট
 ## দ্রুত যাচাই ও সমাধান
 
 1. যে web service-এ সমস্যা হচ্ছে তার Render Dashboard → **Environment** খুলুন।
-2. `ALLOWED_HOSTS`-এ `school-management-system-1-47lx.onrender.com` আছে কি না দেখুন।
+2. `ALLOWED_HOSTS`-এ `school-management-system-1-471x.onrender.com` আছে কি না দেখুন।
+   (সাবধান: শেষে `471x` — ডিজিট **1**; `47lx` লিখলে ভুল হোস্ট হবে, কারণ ছোট হাতের `l` আর ডিজিট `1` দেখতে একরকম।)
    না থাকলে বিদ্যমান প্রয়োজনীয় হোস্টগুলো রেখে কমা দিয়ে এটি যোগ করুন। কেবল
    হোস্টনেম দিন, `https://`, পাথ বা শেষের `/` নয়। `*` ব্যবহার করবেন না।
 3. পরিবর্তন সেভ করে service redeploy/restart করুন। লগইন পৃষ্ঠা পুনরায় খুলুন।

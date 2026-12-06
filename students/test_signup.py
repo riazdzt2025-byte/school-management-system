@@ -134,16 +134,16 @@ class SignupTests(TestCase):
 
 
 class SignupScrollingTests(TestCase):
-    """The sign-up form is taller than the card, so it must be scrollable.
+    """No inner scrollbar may clip the login/sign-up form any more.
 
-    Regression tests for "scrolling does not work on /signup/": the form
-    panel is absolutely positioned inside an ``overflow: hidden`` card.
-    With only ``min-height: 100%`` the panel grew with its content, so
-    ``overflow-y: auto`` never engaged and the form was clipped with no
-    way to reach it; ``justify-content: center`` additionally pushed the
-    top of an overflowing form above the scroll origin. On small screens
-    the panel stayed absolute with ``overflow: visible``, so the page
-    could not scroll to the clipped content either.
+    Owner requirement (2026-12-06): the login card grows to fit the whole
+    form — no scrolling inside the card on desktop, and on phones the
+    Institution + Department selects stay side by side so Login stays above
+    the fold. The mechanism is now a flex card with natural-height panels
+    (``position: relative``, no ``overflow-y: auto``), replacing the old
+    fixed-height inner-scroll contract; the promise is the same one those
+    tests protected: nothing is clipped and the top of the form is always
+    reachable.
     """
 
     def _form_box_block(self, template):
@@ -154,34 +154,28 @@ class SignupScrollingTests(TestCase):
         css = template.read_text(encoding='utf-8')
         return css.split('@media (max-width: 720px)', 1)[1].split('@media', 1)[0]
 
-    def test_signup_form_panel_has_a_fixed_height_so_it_can_scroll(self):
+    def test_signup_form_panel_grows_with_content_no_inner_scroll(self):
         block = self._form_box_block(TEMPLATES / 'signup.html')
-        self.assertIn('height: 100%', block)
-        self.assertIn('max-height: 100%', block)
-        self.assertIn('overflow-y: auto', block)
-        self.assertNotIn('min-height: 100%', block)
+        self.assertIn('position: relative', block)
+        self.assertNotIn('overflow-y: auto', block)
+        self.assertNotIn('height: 100%', block)
 
-    def test_signup_form_panel_is_not_centered_so_its_top_is_reachable(self):
-        block = self._form_box_block(TEMPLATES / 'signup.html')
-        self.assertNotIn('justify-content: center', block)
-        self.assertIn('justify-content: flex-start', block)
-        # Short panels stay vertically centered via auto margins, which
-        # collapse to 0 when the content is taller than the panel.
-        css = (TEMPLATES / 'signup.html').read_text(encoding='utf-8')
-        self.assertIn('.form-box > :first-child { margin-top: auto; }', css)
-        self.assertIn('.form-box > :last-child { margin-bottom: auto; }', css)
-
-    def test_signup_form_scrolls_the_page_on_small_screens(self):
-        mobile = self._mobile_block(TEMPLATES / 'signup.html')
-        self.assertIn('position: relative', mobile)
-        self.assertIn('height: auto', mobile)
-        self.assertIn('.card { min-height: 0; }', mobile)
-
-    def test_login_form_panel_has_the_same_scroll_contract(self):
+    def test_login_form_panel_grows_with_content_no_inner_scroll(self):
         block = self._form_box_block(LOGIN_TEMPLATE)
-        self.assertIn('height: 100%', block)
-        self.assertIn('overflow-y: auto', block)
+        self.assertIn('position: relative', block)
+        self.assertNotIn('overflow-y: auto', block)
         self.assertNotIn('justify-content: center', block)
+        css = LOGIN_TEMPLATE.read_text(encoding='utf-8')
+        # The card itself is the flex container that sizes to the form.
+        self.assertIn('display: flex;', css.split('.card {', 1)[1].split('}', 1)[0])
         mobile = self._mobile_block(LOGIN_TEMPLATE)
-        self.assertIn('position: relative', mobile)
-        self.assertIn('.card { min-height: 0; }', mobile)
+        self.assertIn('.card { min-height: 0;', mobile)
+
+    def test_login_keeps_institution_and_department_side_by_side_on_phones(self):
+        mobile = self._mobile_block(LOGIN_TEMPLATE)
+        self.assertIn('grid-template-columns: 1fr 1fr', mobile)
+
+    def test_signup_form_stacks_on_small_screens(self):
+        css = (TEMPLATES / 'signup.html').read_text(encoding='utf-8')
+        tablet = css.split('@media (max-width: 920px)', 1)[1].split('@media', 1)[0]
+        self.assertIn('flex-direction: column', tablet)

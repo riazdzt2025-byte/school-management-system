@@ -179,10 +179,46 @@
             .nav-group:hover .flyout { display: none; }
             .nav-group.open .flyout { display: block; }
             .sidebar-collapse-btn { display: none; }
+            /* ---- phone usability (teachers work on mobile) ---- */
+            .school-header { padding: 12px 14px 12px 64px; }
+            .school-header h1 { font-size: 1rem; }
+            .page-header h1 { font-size: 1.32rem; }
+            .page-header .page-actions { width: 100%; display: flex; flex-wrap: wrap; gap: 8px; }
+            .page-header .page-actions .btn { flex: 1 1 auto; min-height: 46px; display: inline-flex; align-items: center; justify-content: center; }
+            .btn { min-height: 42px; }
+            .btn-sm { min-height: 38px; padding-top: .45rem; padding-bottom: .45rem; }
+            .sidebar a, .nav-group > .group-label { min-height: 50px; }
+            .sidebar a { display: flex; align-items: center; }
+            /* 16px inputs stop iOS Safari auto-zooming on focus. */
+            .main .form-control, .main .form-select, .main textarea,
+            .main input[type="text"], .main input[type="date"],
+            .main input[type="email"], .main input[type="tel"], .main input[type="search"] { font-size: 16px; }
+            .table-card { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+            .table-card table { font-size: .92rem; }
+            .card, .table-card { border-radius: 12px; }
+            body.has-teacher-bottomnav .main { padding-bottom: 92px; }
+            body.has-teacher-bottomnav .back-to-top { bottom: 86px; }
+        }
+
+        /* Teacher phone bottom bar: the four things a teacher needs, thumb-high. */
+        .teacher-bottomnav { display: none; }
+        @media (max-width: 768px) {
+            body.has-teacher-bottomnav .teacher-bottomnav {
+                display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 1040;
+                background: var(--navy); padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+                box-shadow: 0 -4px 16px rgba(15,45,82,0.35);
+            }
+            .teacher-bottomnav a {
+                flex: 1 1 0; min-height: 54px; color: rgba(255,255,255,0.85);
+                display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+                font-size: .68rem; font-weight: 600; text-decoration: none; border-radius: 10px;
+            }
+            .teacher-bottomnav a:active, .teacher-bottomnav a:focus { background: var(--navy-light); color: #fff; }
+            .teacher-bottomnav i { font-size: 1.2rem; }
         }
 
         @media print {
-            .sidebar, .menu-toggle, .sidebar-overlay, .sidebar-collapse-btn, .back-to-top { display: none !important; }
+            .sidebar, .menu-toggle, .sidebar-overlay, .sidebar-collapse-btn, .back-to-top, .teacher-bottomnav { display: none !important; }
             .main, .school-header { margin-left: 0 !important; padding: 0 !important; }
             .d-print-none { display: none !important; }
             .print-header { display: block !important; }
@@ -192,7 +228,7 @@
         {% block extra_style %}{% endblock %}
     </style>
 </head>
-<body>
+<body{% if request.session.selected_department == 'Teacher' and not user.is_staff and not user.is_superuser %} class="has-teacher-bottomnav"{% endif %}>
 
 <button class="menu-toggle d-print-none" onclick="document.querySelector('.sidebar').classList.toggle('open'); document.querySelector('.sidebar-overlay').classList.toggle('show');">
     <i class="bi bi-list"></i>
@@ -224,6 +260,7 @@
     </div>
 
     <a href="{% url 'dashboard' %}" class="{% block nav_dashboard %}{% endblock %}"><i class="bi bi-grid-1x2-fill"></i><span class="nav-text">Dashboard</span></a>
+    <a href="{% url 'usage_guide' %}"><i class="bi bi-phone-fill"></i><span class="nav-text">Usage Guide</span></a>
 
     {% if request.user.is_superuser or request.user.is_staff %}
     <a href="{% url 'signup_requests' %}"><i class="bi bi-bell-fill"></i><span class="nav-text">Account approvals <span class="badge bg-warning text-dark">{{ pending_signup_count }}</span></span></a>
@@ -346,6 +383,10 @@
         </div>
     </div>
 
+    {% if user.is_superuser %}
+    <a href="{% url 'backup_home' %}"><i class="bi bi-database-up"></i><span class="nav-text">Data Backup</span></a>
+    {% endif %}
+
     <div class="nav-divider"></div>
 
     <form method="POST" action="{% url 'logout' %}" class="logout-form" style="padding: 12px 20px;">
@@ -390,6 +431,15 @@
         Developed by <strong>{{ DEVELOPER_NAME }}</strong>
     </footer>
 </div>
+
+{% if request.session.selected_department == 'Teacher' and not user.is_staff and not user.is_superuser %}
+<nav class="teacher-bottomnav d-print-none" aria-label="Teacher quick actions">
+    <a href="{% url 'teacher_home' %}"><i class="bi bi-person-workspace"></i>My Classes</a>
+    <a href="{% url 'teacher_correction_list' %}"><i class="bi bi-pen-fill"></i>Corrections</a>
+    <a href="{% url 'routine_grid' %}"><i class="bi bi-calendar-week"></i>Routine</a>
+    <a href="{% url 'usage_guide' %}"><i class="bi bi-phone-fill"></i>Guide</a>
+</nav>
+{% endif %}
 
 <button type="button" id="backToTop" class="back-to-top d-print-none" aria-label="Back to top" title="Back to top">
     <i class="bi bi-arrow-up" aria-hidden="true"></i>

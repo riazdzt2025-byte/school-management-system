@@ -395,7 +395,13 @@ COPYRIGHT_HOLDER = 'PKFSC'
 
 # Optional public URL of the separate read-only demo deployment (see docs/DEMO_BN.md).
 # Only http/https or root-relative paths are exposed to templates.
-_raw_demo_url = os.environ.get('DEMO_URL', '').strip()
+# Default is the owner's live demo service. CAREFUL with the host name:
+# it ends in "471x" (digit 1), NOT "47lx" (letter l) — the two look alike
+# and the wrong one is a dead link. Set DEMO_URL='' in the environment to
+# hide the demo buttons entirely.
+_raw_demo_url = os.environ.get(
+    'DEMO_URL', 'https://school-management-system-1-471x.onrender.com/'
+).strip()
 DEMO_URL = (
     _raw_demo_url
     if _raw_demo_url.startswith(('https://', 'http://', '/'))
