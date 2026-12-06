@@ -1,0 +1,84 @@
+{% extends 'students/base.html' %}
+
+{% block title %}Data Backup / ডাটা ব্যাকআপ - {{ block.super }}{% endblock %}
+
+{% block extra_style %}
+    .backup-big-btn { min-height: 54px; font-size: 1.02rem; }
+    @media (max-width: 768px) {
+        .backup-big-btn { width: 100%; }
+    }
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1><i class="bi bi-database-up me-2"></i>ডাটা ব্যাকআপ</h1>
+        <div class="subtitle">Backup — পুরো ডাটাবেস ও শিক্ষার্থীদের ছবির নিরাপদ কপি</div>
+    </div>
+</div>
+
+{% if messages %}
+{% for message in messages %}
+<div class="alert alert-{{ message.tags|default:'info' }}" role="status">{{ message }}</div>
+{% endfor %}
+{% endif %}
+
+<div class="card mb-4"><div class="card-body">
+    <h2 class="h6 mb-2"><i class="bi bi-camera-fill me-2"></i>কীভাবে ব্যাকআপ নেবেন (৩ ধাপ)</h2>
+    <ol class="small mb-3">
+        <li class="mb-1"><strong>সপ্তাহে অন্তত একবার</strong> এবং নতুন আপডেট Deploy করার <strong>আগে</strong> নিচের বাটন চাপুন।</li>
+        <li class="mb-1"><strong>Create backup now</strong> চাপলে সার্ভারে নতুন কপি তৈরি হয়ে নিচের তালিকায় আসবে, পাশে <span class="badge bg-success">ঠিক আছে</span> দেখাবে।</li>
+        <li><strong>Download ZIP</strong> চেপে ফাইলটি নিজের কম্পিউটারে রাখুন এবং Google Drive-এ কপি তুলুন। সার্ভারের ভেতরের কপি যথেষ্ট নয় — সার্ভার হারালে সেটাও যাবে। ZIP-টি কারো সঙ্গে Share করবেন না, এতে শিক্ষার্থীদের ব্যক্তিগত তথ্য আছে।</li>
+    </ol>
+    <form method="post" action="{% url 'backup_home' %}">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-navy backup-big-btn px-4">
+            <i class="bi bi-database-up me-2"></i>Create backup now / এখনই ব্যাকআপ নিন
+        </button>
+    </form>
+    <p class="small text-muted mt-3 mb-0">
+        Restore (ফিরিয়ে আনা) ইচ্ছাকৃতভাবে এই পেজে রাখা হয়নি — ভুল Restore-এ সব তথ্য মুছে যেতে পারে।
+        Restore-এর নিয়ম <code>docs/BACKUP_TUTORIAL_BN.md</code>-এ আছে; প্রয়োজনে কারিগরি জানা লোককে বলুন।
+        ব্যাকআপের ফোল্ডার সার্ভারে: <code>backups/</code> (সাম্প্রতিক {{ rows|length }}টি দেখানো হচ্ছে)।
+    </p>
+</div></div>
+
+<h2 class="h6 mb-2">তৈরি ব্যাকআপসমূহ</h2>
+{% if not rows %}
+<div class="card"><div class="card-body text-center py-4">
+    <i class="bi bi-database-exclamation fs-3 text-muted"></i>
+    <p class="mt-2 mb-0 fw-semibold">এখনো কোনো ব্যাকআপ নেই।</p>
+    <p class="text-muted small mb-0">উপরের বাটন চেপে প্রথম ব্যাকআপটি নিন।</p>
+</div></div>
+{% else %}
+<div class="table-card"><div class="table-responsive">
+    <table class="table align-middle mb-0">
+        <thead><tr><th>তারিখ / নাম</th><th>ইঞ্জিন</th><th>সাইজ</th><th>অবস্থা</th><th class="text-end">ডাউনলোড</th></tr></thead>
+        <tbody>
+            {% for row in rows %}
+            <tr>
+                <td>
+                    <div class="fw-semibold">{{ row.created }}</div>
+                    <div class="small text-muted">{{ row.name }}{% if row.encryption %} · 🔒 {{ row.encryption }}{% endif %}{% if row.media_count is not None %} · ছবি: {{ row.media_count }}টি{% endif %}</div>
+                </td>
+                <td>{{ row.engine }}</td>
+                <td class="text-nowrap">{{ row.size_bytes|filesizeformat }}</td>
+                <td>
+                    {% if row.healthy %}
+                    <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>ঠিক আছে</span>
+                    {% else %}
+                    <span class="badge bg-danger"><i class="bi bi-exclamation-triangle me-1"></i>যাচাই হয়নি</span>
+                    {% endif %}
+                </td>
+                <td class="text-end">
+                    <a href="{% url 'backup_download' row.name %}" class="btn btn-sm btn-outline-navy" style="min-height:44px">
+                        <i class="bi bi-download me-1"></i>ZIP
+                    </a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div></div>
+{% endif %}
+{% endblock %}

@@ -6,6 +6,10 @@ An isolated, read-only demo using the same application can be deployed as a sepa
 
 Existing website: https://school-management-system-27mn.onrender.com/ (do not assume this is the isolated demo).
 
+**Live Demo:** https://school-management-system-1-471x.onrender.com/ — this is the default `DEMO_URL` (set it to `''` to hide the demo buttons; see `docs/DEMO_BN.md`). Mind the host name: it ends in `471x` (digit **1**), not `47lx` (letter l) — the look-alike spelling is a dead link. The demo buttons sit in the side card of both `/login/` and `/signup/` (and in the layered back-card strip behind the main card).
+
+**Guides & backup (in-app):** every signed-in user gets a Bengali usage guide at `/guide/` — teachers see the phone-first workflow (login → My Classes → Enter marks → corrections), staff/superusers additionally see the admin setup tutorial with the department→permission table. Superusers also get `/backup/`: create a verified backup from the web and download it as a ZIP to keep off the server — step-by-step in [`docs/BACKUP_TUTORIAL_BN.md`](docs/BACKUP_TUTORIAL_BN.md).
+
 ## Features
 - **Student Management (Full CRUD)**
   - Add new student records through a web form

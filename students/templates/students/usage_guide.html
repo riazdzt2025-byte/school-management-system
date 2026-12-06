@@ -1,0 +1,184 @@
+{% extends 'students/base.html' %}
+
+{% block title %}ব্যবহার গাইড / Usage Guide - {{ block.super }}{% endblock %}
+
+{% block extra_style %}
+    .guide-step { display: flex; gap: 14px; align-items: flex-start; }
+    .guide-num {
+        flex: 0 0 auto; width: 40px; height: 40px; border-radius: 50%;
+        display: grid; place-items: center;
+        background: var(--navy); color: #fff; font-weight: 700; font-size: 1.05rem;
+    }
+    .guide-card { height: 100%; }
+    .guide-big-btn { min-height: 52px; display: inline-flex; align-items: center; }
+    @media (max-width: 768px) {
+        .guide-big-btn { width: 100%; justify-content: center; }
+    }
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1><i class="bi bi-phone-fill me-2"></i>ব্যবহার গাইড</h1>
+        <div class="subtitle">Usage Guide — শিক্ষকদের মোবাইল ব্যবহার ও অ্যাডমিনের সেটআপ নিয়ম, সহজ বাংলায়</div>
+    </div>
+</div>
+
+{# ============================================================ #}
+{#  শিক্ষকদের জন্য — মোবাইলে কীভাবে কাজ করবেন                  #}
+{# ============================================================ #}
+<h2 class="h5 mb-3" id="teacher-guide"><i class="bi bi-person-workspace me-2"></i>শিক্ষকদের জন্য: মোবাইলে ধাপে ধাপে</h2>
+
+<div class="row g-3 mb-4">
+    <div class="col-12 col-md-6">
+        <div class="card guide-card"><div class="card-body">
+            <div class="guide-step">
+                <span class="guide-num">1</span>
+                <div>
+                    <h3 class="h6 mb-1">লগইন করুন</h3>
+                    <p class="small text-muted mb-0">
+                        লগইন পেজে <strong>Employee</strong> ট্যাব চাপুন → Department-এ <strong>Teacher</strong> বাছুন →
+                        প্রতিষ্ঠান, ইউজারনেম ও পাসওয়ার্ড দিয়ে <strong>Login</strong> চাপুন।
+                        লগইন হলেই সরাসরি <strong>My Classes</strong> পেজে যাবেন।
+                    </p>
+                </div>
+            </div>
+        </div></div>
+    </div>
+    <div class="col-12 col-md-6">
+        <div class="card guide-card"><div class="card-body">
+            <div class="guide-step">
+                <span class="guide-num">2</span>
+                <div>
+                    <h3 class="h6 mb-1">নিজের ক্লাস দেখুন</h3>
+                    <p class="small text-muted mb-0">
+                        My Classes-এ শুধু <strong>আপনাকে যে ক্লাস/বিষয় দেওয়া হয়েছে</strong> সেগুলোই দেখবেন।
+                        অন্য শিক্ষকের ক্লাস দেখা বা নম্বর দেওয়া আপনার পক্ষে সম্ভব নয় — এটি ইচ্ছাকৃত নিরাপত্তা।
+                    </p>
+                </div>
+            </div>
+        </div></div>
+    </div>
+    <div class="col-12 col-md-6">
+        <div class="card guide-card"><div class="card-body">
+            <div class="guide-step">
+                <span class="guide-num">3</span>
+                <div>
+                    <h3 class="h6 mb-1">নম্বর দিন (Enter marks)</h3>
+                    <p class="small text-muted mb-0">
+                        নিজের ক্লাসের পাশের <strong>Enter marks</strong> বড় বাটন চাপুন → রোল ধরে ঘরে নম্বর লিখুন → <strong>Save Marks</strong>।
+                        <strong>খালি ঘর = শিক্ষার্থী পরীক্ষায় বসেনি</strong> (0 লিখবেন না, তাতে ফেল হয়ে যাবে)।
+                        ভুল লিখলে Save চাপার আগেই ঠিক করুন; Save-এর পর ভুল হলে অফিসকে বলুন, Correction আবেদন হবে।
+                    </p>
+                </div>
+            </div>
+        </div></div>
+    </div>
+    <div class="col-12 col-md-6">
+        <div class="card guide-card"><div class="card-body">
+            <div class="guide-step">
+                <span class="guide-num">4</span>
+                <div>
+                    <h3 class="h6 mb-1">সংশোধনের আবেদনে সই করুন</h3>
+                    <p class="small text-muted mb-0">
+                        অফিস আপনার শিক্ষার্থীর নম্বর সংশোধনের আবেদন করলে <strong>My Corrections</strong>-এ দেখাবে।
+                        খুলে পুরনো ও নতুন নম্বর মিলিয়ে দেখে ঠিক হলে <strong>Submit</strong> করুন; ভুল হলে অফিসকে জানান।
+                        চূড়ান্ত অনুমোদন দেয় Exam বিভাগ।
+                    </p>
+                </div>
+            </div>
+        </div></div>
+    </div>
+    <div class="col-12 col-md-6">
+        <div class="card guide-card"><div class="card-body">
+            <div class="guide-step">
+                <span class="guide-num">5</span>
+                <div>
+                    <h3 class="h6 mb-1">পাঠ-পরিকল্পনা ও রুটিন</h3>
+                    <p class="small text-muted mb-0">
+                        <strong>Lesson Plans</strong> থেকে নিজের পাঠ-সংকল্প লিখে Submit করুন (অফিস অনুমোদন করে)।
+                        <strong>Class Routine</strong> ও <strong>Notice Board</strong> মোবাইল থেকেই দেখা যায়।
+                    </p>
+                </div>
+            </div>
+        </div></div>
+    </div>
+    <div class="col-12 col-md-6">
+        <div class="card guide-card"><div class="card-body">
+            <div class="guide-step">
+                <span class="guide-num">6</span>
+                <div>
+                    <h3 class="h6 mb-1">মোবাইল টিপস</h3>
+                    <p class="small text-muted mb-0">
+                        ব্রাউজারের মেনু (⋮) থেকে <strong>Add to Home screen</strong> চাপলে অ্যাপের মতো আইকন হবে।
+                        নম্বরের টেবিলে আঙুল দিয়ে বাম-ডানে সরাতে পারবেন; লেখা ছোট লাগলে ফোন ঘুরিয়ে
+                        (landscape) নিন। ইন্টারনেট না থাকলে কাজ সেভ হবে না — নেট আসার পর আবার চেষ্টা করুন।
+                    </p>
+                </div>
+            </div>
+        </div></div>
+    </div>
+</div>
+
+<div class="alert alert-warning mb-4" role="note">
+    <strong><i class="bi bi-exclamation-triangle-fill me-1"></i>শিক্ষক হিসেবে যা করবেন না:</strong>
+    অন্যের ক্লাসে নম্বর দেওয়া, শিক্ষার্থী যোগ/মুছে ফেলা, রেজাল্ট Publish করা, টাকার হিসাব দেখা —
+    এগুলো আপনার অ্যাকাউন্টে বন্ধ রাখা হয়েছে। সমস্যা হলে অফিস/প্রধান শিক্ষককে বলুন, নিজে অন্যের পাসওয়ার্ড ব্যবহার করবেন না।
+</div>
+
+<p class="mb-4">
+    <a href="{% url 'teacher_home' %}" class="btn btn-navy guide-big-btn me-2">
+        <i class="bi bi-person-workspace me-2"></i>My Classes খুলুন
+    </a>
+    <a href="{% url 'routine_grid' %}" class="btn btn-outline-navy guide-big-btn">
+        <i class="bi bi-calendar-week me-2"></i>Class Routine
+    </a>
+</p>
+
+{# ============================================================ #}
+{#  অ্যাডমিন/স্টাফদের জন্য — কোন বিভাগে কোন পারমিশন দেবেন      #}
+{# ============================================================ #}
+{% if user.is_staff or user.is_superuser %}
+<h2 class="h5 mb-3" id="admin-guide"><i class="bi bi-gear-fill me-2"></i>অ্যাডমিনের জন্য: শিক্ষক অ্যাকাউন্ট সেটআপ</h2>
+
+<div class="card mb-4"><div class="card-body">
+    <ol class="mb-0 small">
+        <li class="mb-2"><strong>শিক্ষকের নিবন্ধন অনুমোদন:</strong> শিক্ষক Sign Up করলে <em>Account approvals</em>-এ আবেদন আসে। Approve করলে তার Employee রেকর্ড, প্রতিষ্ঠানের <strong>Teacher</strong> অ্যাক্সেস ও Teacher গ্রুপের পারমিশন স্বয়ংক্রিয়ভাবে তৈরি হয়।</li>
+        <li class="mb-2"><strong>হাতে তৈরি করলে:</strong> Employees → Add Employee (পদবি শিক্ষক-ধাঁচের দিন, যেমন Assistant Teacher) → একই ব্যক্তির Django User-এর সঙ্গে <em>Login account</em> লিংক করুন → InstitutionAccess-এ <strong>Teacher</strong> বিভাগ Active করুন।</li>
+        <li class="mb-2"><strong>ক্লাস দিন:</strong> Employees → Teacher Assignments-এ শিক্ষক নম্বর দিয়ে Class → Section → Subject → Session যোগ করুন। এটা ছাড়া শিক্ষক My Classes-এ কিছুই দেখবেন না।</li>
+        <li class="mb-2"><strong>পারমিশন গ্রুপ হালনাগাদ:</strong> সার্ভারে একবার <code>python manage.py setup_groups</code> চালান (নতুন কোডে গ্রুপ বদলালে আবার চালাতে হয়)।</li>
+        <li><strong>যাচাই:</strong> শিক্ষক হিসেবে লগইন করে My Classes-এ তার ক্লাস দেখা যাচ্ছে কি না দেখুন। না দেখালে Assignment বা Employee-লিংক পরীক্ষা করুন।</li>
+    </ol>
+</div></div>
+
+<h3 class="h6 mb-2">কোন বিভাগকে কোন পারমিশন দেবেন (সারসংক্ষেপ)</h3>
+<div class="table-card mb-4"><div class="table-responsive">
+    <table class="table align-middle mb-0">
+        <thead><tr><th style="min-width:130px">বিভাগ (গ্রুপ)</th><th>কী করতে পারবে</th><th style="min-width:200px">কী পারবে না</th></tr></thead>
+        <tbody>
+            <tr><td class="fw-semibold">Teacher</td><td>নিজের ক্লাসের শিক্ষার্থী দেখা, নিজের বিষয়ে নম্বর দেওয়া/বদলানো, Correction আবেদন যাচাই ও Submit, Lesson Plan লেখা, Routine/Notice দেখা</td><td>শিক্ষার্থী যোগ/মোছা, অন্যের ক্লাস, Publish, হিসাব, বেতন</td></tr>
+            <tr><td class="fw-semibold">Office</td><td>ভর্তি, শিক্ষার্থী CRUD, বিষয় নির্ধারণ, Teacher Assignment, Notice/SMS/Routine/Lesson Plan অনুমোদন, উপস্থিতি</td><td>টাকার রসিদ/বেতন (Accounts), চূড়ান্ত ফল প্রকাশ (Exam)</td></tr>
+            <tr><td class="fw-semibold">Admission</td><td>ভর্তির আবেদন ও শিক্ষার্থী তথ্য</td><td>হিসাব, পরীক্ষা</td></tr>
+            <tr><td class="fw-semibold">Exam</td><td>পরীক্ষা তৈরি, নম্বরপত্র, Seat Plan, Mark Evaluation, Correction অনুমোদন ও Publish</td><td>শিক্ষার্থী মোছা, টাকার হিসাব</td></tr>
+            <tr><td class="fw-semibold">Accounts</td><td>মানি রসিদ, ভাউচার, বেতন শিট, ভর্তি পেমেন্ট নিশ্চিত করা</td><td>শিক্ষার্থী যোগ/মোছা, ফল প্রকাশ</td></tr>
+            <tr><td class="fw-semibold">HR</td><td>কর্মচারী CRUD, Teacher Assignment, স্ট্যাটাস ইতিহাস</td><td>শিক্ষার্থী, হিসাব, পরীক্ষা</td></tr>
+            <tr><td class="fw-semibold">Subjects</td><td>বিষয়ের তালিকা তৈরি/বদলানো</td><td>নম্বর, শিক্ষার্থী, হিসাব</td></tr>
+            <tr><td class="fw-semibold">Audit</td><td>পরিবর্তনের ইতিহাস (Audit Log) দেখা</td><td>সব লেখা/বদলানো</td></tr>
+        </tbody>
+    </table>
+</div></div>
+
+<p class="small text-muted mb-4">
+    নিয়ম মনে রাখুন: শিক্ষককে কখনো <strong>Office/Exam/Accounts</strong> গ্রুপ দেবেন না — লগইনের সময়
+    Teacher অ্যাক্সেস থাকলে শুধু Teacher গ্রুপই মেলে। সন্দেহ হলে কম পারমিশন দিন; পরে বাড়ানো যায়, কমানো কঠিন নয় কিন্তু ভুল তথ্য ফিরিয়ে আনা যায় না।
+</p>
+
+{% if user.is_superuser %}
+<p class="mb-4">
+    <a href="{% url 'backup_home' %}" class="btn btn-navy guide-big-btn">
+        <i class="bi bi-database-up me-2"></i>ডাটা ব্যাকআপ পেজে যান
+    </a>
+</p>
+{% endif %}
+{% endif %}
+{% endblock %}

@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views, signup
+from . import views, signup, ops_views
 
 urlpatterns = [
     path('signup/', signup.signup, name='signup'),
@@ -77,6 +77,11 @@ urlpatterns = [
     # the office filed about their students.
     path('teacher/', views.teacher_home, name='teacher_home'),
     path('teacher/corrections/', views.teacher_correction_list, name='teacher_correction_list'),
+    # Usage guide (teacher mobile guide + admin setup tutorial) and the
+    # superuser-only in-app data backup page (see students/ops_views.py).
+    path('guide/', ops_views.usage_guide, name='usage_guide'),
+    path('backup/', ops_views.backup_home, name='backup_home'),
+    path('backup/<str:name>/download/', ops_views.backup_download, name='backup_download'),
     path('marks/corrections/', views.mark_correction_request_list, name='mark_correction_request_list'),
     path('marks/corrections/add/', views.add_mark_correction_request, name='add_mark_correction_request'),
     path('marks/corrections/student-options/', views.mark_correction_student_options, name='mark_correction_student_options'),
