@@ -127,6 +127,24 @@ class EnterMarksDecimalEntryTests(TestCase):
         self._save('75.55')
         self.assertEqual(self._mark().marks_obtained, Decimal('75.55'))
 
+    def test_editing_an_existing_total_replaces_the_old_mark(self):
+        mark = ExamMark.objects.create(
+            exam=self.exam,
+            student=self.student,
+            subject=self.subject,
+            marks_obtained=Decimal('20'),
+            cq_obtained=Decimal('15'),
+        )
+
+        self._save('42.5')
+
+        mark.refresh_from_db()
+        self.assertEqual(mark.marks_obtained, Decimal('42.50'))
+        self.assertIsNone(mark.cq_obtained)
+        self.assertIsNone(mark.mcq_obtained)
+        self.assertIsNone(mark.practical_obtained)
+        self.assertIsNone(mark.weekly_test_obtained)
+
     def test_a_blank_box_saves_nothing(self):
         self._save('')
         self.assertFalse(ExamMark.objects.filter(exam=self.exam).exists())

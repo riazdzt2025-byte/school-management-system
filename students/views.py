@@ -9,7 +9,7 @@ import logging
 
 from django.core.cache import caches
 from django.core.exceptions import ValidationError, PermissionDenied
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.db.utils import OperationalError, ProgrammingError
 from .pagination import paginate_list
 from . import result_exports
@@ -6269,6 +6269,63 @@ def _reject_locked_marks_write(request, exam, view):
     )
 
 
+def _bulk_upsert_exam_marks(marks, update_fields, *, batch_size=100):
+    """Insert or update one subject's marks in bounded SQL batches.
+
+    ``update_or_create`` issued a read and a write for every student (and
+    committed each row separately on the normal request path). Apart from the
+    latency, that made saving a full class proportional to the round-trip time
+    to the database. The database's unique exam/student/subject constraint is
+    the upsert key, so supported backends save the grid in a small number of batches.
+    """
+    if not marks:
+        return
+
+    update_fields = list(dict.fromkeys(update_fields))
+    unique_fields = ['exam', 'student', 'subject']
+    with transaction.atomic():
+        if connection.features.supports_update_conflicts:
+            options = {
+                'batch_size': batch_size,
+                'update_conflicts': True,
+                'update_fields': update_fields,
+            }
+            if connection.features.supports_update_conflicts_with_target:
+                options['unique_fields'] = unique_fields
+            ExamMark.objects.bulk_create(marks, **options)
+            return
+
+        # Fallback for database engines without an upsert feature. Keep each
+        # lookup small and update/create in bulk rather than falling back to a
+        # query per student.
+        first_mark = marks[0]
+        for start in range(0, len(marks), batch_size):
+            batch = marks[start:start + batch_size]
+            existing_by_student = {
+                mark.student_id: mark
+                for mark in ExamMark.objects.filter(
+                    exam_id=first_mark.exam_id,
+                    subject_id=first_mark.subject_id,
+                    student_id__in=[item.student_id for item in batch],
+                )
+            }
+            to_update, to_create = [], []
+            for mark in batch:
+                existing = existing_by_student.get(mark.student_id)
+                if existing is None:
+                    to_create.append(mark)
+                    continue
+                for field in update_fields:
+                    setattr(existing, field, getattr(mark, field))
+                to_update.append(existing)
+            if to_update:
+                ExamMark.objects.bulk_update(
+                    to_update, update_fields, batch_size=batch_size,
+                )
+            if to_create:
+                ExamMark.objects.bulk_create(to_create, batch_size=batch_size)
+
+
 @login_required
 @permission_required('students.add_exammark', raise_exception=True)
 def import_exam_marks(request, pk):
@@ -6379,11 +6436,19 @@ def import_exam_marks(request, pk):
                 messages.error(request, 'Import rejected: ' + ' | '.join(errors[:10]))
                 return render(request, 'students/import_exam_marks.html', context)
 
-            with transaction.atomic():
-                for student, defaults in validated_rows:
-                    ExamMark.objects.update_or_create(
-                        exam=exam, student=student, subject=subject, defaults=defaults,
-                    )
+            if validated_rows:
+                _bulk_upsert_exam_marks(
+                    [
+                        ExamMark(
+                            exam_id=exam.pk,
+                            student_id=student.pk,
+                            subject_id=subject.pk,
+                            **defaults,
+                        )
+                        for student, defaults in validated_rows
+                    ],
+                    validated_rows[0][1].keys(),
+                )
             success_message = f'{len(validated_rows)} {subject.name} mark(s) imported successfully.'
             if skipped_count:
                 success_message += (
@@ -6516,9 +6581,29 @@ def enter_marks(request, pk, subject_pk):
     # fallback to the whole Subject list: a class with no subjects assigned is
     # told to assign them first. Religion papers nobody in this class sits are
     # also refused — a Hindu student's paper is not this one.
-    allowed_subjects, _is_filtered = get_exam_subjects_for_students(
-        exam, students, group=selected_group or None,
-    )
+    # Reuse the class subjects and per-student assignment map already loaded
+    # above. Calling get_exam_subjects_for_students() here repeated both
+    # queries and the student/requirement matching work on every edit page.
+    used_subject_ids = set()
+    for assigned_ids in student_subject_ids.values():
+        used_subject_ids.update(assigned_ids)
+    assigned_subjects = [item for item in all_subjects if item.pk in used_subject_ids]
+    # Apply the religion-paper rule only to assigned papers, just like
+    # get_exam_subjects_for_students() does after narrowing its subject list.
+    assigned_religion_by_pk = {
+        subject_id: label
+        for subject_id, label in religion_by_pk.items()
+        if subject_id in used_subject_ids
+    }
+    applicable_religion_ids = {
+        paper_id
+        for student in students
+        if (paper_id := religion_paper_for(student, assigned_religion_by_pk)) is not None
+    }
+    allowed_subjects = [
+        item for item in assigned_subjects
+        if item.pk not in assigned_religion_by_pk or item.pk in applicable_religion_ids
+    ]
     if not allowed_subjects:
         _reason, reason_message = subject_availability_diagnosis(exam, group=selected_group or None)
         messages.error(request, reason_message or no_subjects_assigned_message(exam))
@@ -6557,10 +6642,6 @@ def enter_marks(request, pk, subject_pk):
             student.pk: subject.pk in student_subject_ids.get(student.pk, set())
             for student in students
         }
-    existing_marks = {
-        mark.student_id: mark for mark in ExamMark.objects.filter(exam=exam, subject=subject)
-    }
-
     # R1 — a published exam's marks are locked until this session unlocks them.
     published_lock = published_marks_lock_state(request, exam)
     marks_page_url = reverse('enter_marks', kwargs={'pk': exam.pk, 'subject_pk': subject.pk})
@@ -6581,6 +6662,10 @@ def enter_marks(request, pk, subject_pk):
             return redirect(marks_page_url)
         saved_count = 0
         skipped = []
+        pending_marks = []
+        update_fields = ['marks_obtained'] + [
+            ExamMark.obtained_field(part['key']) for part in (parts or MARK_PARTS)
+        ]
         for student in students:
             if not sits_subject.get(student.pk):
                 # Not this student's religion paper: nothing to save, and any
@@ -6622,9 +6707,12 @@ def enter_marks(request, pk, subject_pk):
                 defaults = {'marks_obtained': sum((v for v in values.values() if v is not None), Decimal('0'))}
                 for part in parts:
                     defaults[ExamMark.obtained_field(part['key'])] = values[part['key']]
-                ExamMark.objects.update_or_create(
-                    exam=exam, student=student, subject=subject, defaults=defaults,
-                )
+                pending_marks.append(ExamMark(
+                    exam_id=exam.pk,
+                    student_id=student.pk,
+                    subject_id=subject.pk,
+                    **defaults,
+                ))
                 saved_count += 1
                 continue
 
@@ -6643,14 +6731,17 @@ def enter_marks(request, pk, subject_pk):
                     f'Mark for {student.name} must be between 0 and {marks_config.full_marks}'
                 )
                 continue
-            ExamMark.objects.update_or_create(
-                exam=exam, student=student, subject=subject,
-                defaults={
-                    'marks_obtained': marks_value,
-                    **{ExamMark.obtained_field(part['key']): None for part in MARK_PARTS},
-                },
-            )
+            pending_marks.append(ExamMark(
+                exam_id=exam.pk,
+                student_id=student.pk,
+                subject_id=subject.pk,
+                marks_obtained=marks_value,
+                **{ExamMark.obtained_field(part['key']): None for part in MARK_PARTS},
+            ))
             saved_count += 1
+
+        if pending_marks:
+            _bulk_upsert_exam_marks(pending_marks, update_fields)
 
         if skipped:
             for message_text in skipped[:5]:
@@ -6663,6 +6754,10 @@ def enter_marks(request, pk, subject_pk):
             messages.info(request, 'No marks entered.')
         return redirect('exam_list')
 
+    existing_marks = {
+        mark.student_id: mark
+        for mark in ExamMark.objects.filter(exam=exam, subject=subject)
+    }
     rows = []
     for student in students:
         mark = existing_marks.get(student.pk)
