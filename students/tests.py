@@ -1616,7 +1616,8 @@ class InstitutionAccessSetupTests(TestCase):
 			'institution_id': str(self.institution.pk), 'department': 'Office',
 		})
 		self.assertEqual(response.status_code, 200)
-		self.assertContains(response, 'Invalid username, password, or institution access.')
+		self.assertContains(response, 'Your password is correct')
+		self.assertContains(response, 'Institution accesses')
 
 	def test_grant_command_lets_a_plain_user_in(self):
 		from io import StringIO
@@ -1629,7 +1630,8 @@ class InstitutionAccessSetupTests(TestCase):
 			'username': 'clerk', 'password': 'secret123',
 			'institution_id': str(self.institution.pk), 'department': 'Office',
 		})
-		self.assertContains(response, 'Invalid username, password, or institution access.')
+		self.assertContains(response, 'Your password is correct')
+		self.assertContains(response, 'Institution accesses')
 
 		out = StringIO()
 		call_command('grant_institution_access', 'clerk',

@@ -111,6 +111,28 @@ class LoginPageTests(TestCase):
         response = self.post(password='wrong-password')
         self.assertEqual(response.status_code, 200)
         self.assertNotIn('_auth_user_id', self.client.session)
+        self.assertContains(response, 'Invalid username or password.')
+
+    def test_correct_password_without_selected_access_explains_the_admin_fix(self):
+        clerk = get_user_model().objects.create_user(
+            username='exam-clerk', password='password',
+        )
+        response = self.post(username=clerk.username, department='Exam')
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn('_auth_user_id', self.client.session)
+        self.assertContains(response, 'Your password is correct')
+        self.assertContains(response, 'Institution accesses')
+        self.assertContains(response, self.institution.name)
+
+    def test_inactive_account_with_correct_password_explains_reset_is_not_activation(self):
+        inactive = get_user_model().objects.create_user(
+            username='pending-clerk', password='password', is_active=False,
+        )
+        response = self.post(username=inactive.username, department='Exam')
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn('_auth_user_id', self.client.session)
+        self.assertContains(response, 'this account is inactive')
+        self.assertContains(response, 'does not activate an account')
 
     def test_unlinked_user_with_correct_password_is_refused(self):
         get_user_model().objects.create_user(username='ghost', password='password')

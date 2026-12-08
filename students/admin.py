@@ -1,4 +1,8 @@
 from django.contrib import admin
+from django.contrib.admin.sites import NotRegistered
+from django.contrib.auth import get_user_model
+from django.contrib.auth.admin import UserAdmin
+
 from .admin_pagination import BoundedModelAdmin
 # Admin branding (site_header/site_title/index_title) is set in
 # school_system/urls.py; the placeholder values previously here were dead code.
@@ -49,6 +53,40 @@ class InstitutionAccessAdmin(BoundedModelAdmin):
     list_filter = ('institution', 'department', 'is_active')
     search_fields = ('user__username', 'user__first_name', 'user__last_name', 'institution__name')
     list_select_related = ('user', 'institution')
+
+
+class InstitutionAccessInline(admin.TabularInline):
+    """Make the second half of a staff login visible beside its password.
+
+    Changing a password in Django's built-in User editor only changes the
+    password.  A non-admin account also needs an active InstitutionAccess row;
+    showing it inline prevents an administrator from having to discover a
+    separate admin model after a "password reset did not work" report.
+    """
+    model = InstitutionAccess
+    # Keep one ready-to-fill row visible, even for a newly created user.
+    extra = 1
+    fields = ('institution', 'department', 'is_active')
+    verbose_name = 'institution login access'
+    verbose_name_plural = 'Institution login access'
+
+
+# Django registers the built-in UserAdmin before this app's admin module is
+# autodiscovered. Re-register the same standard editor with the access inline;
+# all of Django's password, active/staff and permission controls stay intact.
+User = get_user_model()
+try:
+    admin.site.unregister(User)
+except NotRegistered:
+    # Supports a project that swaps AUTH_USER_MODEL and has not registered it.
+    pass
+
+
+@admin.register(User)
+class InstitutionAwareUserAdmin(UserAdmin):
+    inlines = (InstitutionAccessInline,)
+
+
 admin.site.register(TransferCertificate, BoundedModelAdmin)
 admin.site.register(Certificate, BoundedModelAdmin)
 admin.site.register(Exam, BoundedModelAdmin)
