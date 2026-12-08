@@ -3,7 +3,7 @@ from functools import wraps
 from django.shortcuts import render, redirect, get_object_or_404
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth import authenticate, login
+from django.contrib.auth import authenticate, get_user_model, login
 from django.http import HttpResponse, HttpResponseNotAllowed, JsonResponse, Http404
 import logging
 
@@ -510,6 +510,36 @@ def _require_department(required_dept):
     return decorator
 
 
+def _inactive_account_login_message(username, password):
+    """Return an activation explanation only after the password is proven.
+
+    ``authenticate`` deliberately returns ``None`` for inactive Django users.
+    The old login page consequently showed the same "invalid password" message
+    to an inactive, pending staff account as it did to a wrong password.  That
+    sent administrators to reset a password repeatedly even though a reset
+    cannot turn ``is_active`` back on.
+
+    Looking up an account is safe here only when its submitted password checks
+    out.  A guessed username or password still receives the generic response,
+    so the public login page does not become an account-enumeration endpoint.
+    """
+    if not username or not password:
+        return None
+    User = get_user_model()
+    account = User._default_manager.filter(
+        **{User.USERNAME_FIELD: username}
+    ).first()
+    if account is not None and not account.is_active and account.check_password(password):
+        return (
+            'Your password is correct, but this account is inactive. Resetting a '
+            'password does not activate an account. An administrator must approve '
+            'the account request or enable the user, then set its Institution access. '
+            'পাসওয়ার্ড রিসেট করলেই অ্যাকাউন্ট চালু হয় না—অ্যাডমিনের অনুমোদন/Active '
+            'করা এবং প্রতিষ্ঠানের অনুমতি লাগবে।'
+        )
+    return None
+
+
 def institution_login(request):
     if request.user.is_authenticated:
         return redirect('dashboard')
@@ -614,8 +644,36 @@ def institution_login(request):
                 'This login is not linked to a teacher record for that institution. '
                 'Ask the office to connect it (Employee → Login account).',
             )
+        elif user is not None:
+            # Authentication succeeded, so a password reset is not the remedy:
+            # this account is missing the selected InstitutionAccess row (or it
+            # was deactivated).  Say exactly what the administrator must set
+            # without weakening the access check or silently granting a user a
+            # department they were never approved for.
+            selected_institution = next(
+                (item for item in institutions if str(item.pk) == str(institution_id)),
+                None,
+            )
+            institution_name = (
+                selected_institution.name if selected_institution is not None
+                else 'the selected institution'
+            )
+            department_name = (
+                department if department in departments else 'the selected department'
+            )
+            messages.error(
+                request,
+                f'Your password is correct, but this account has no active '
+                f'{department_name} access for {institution_name}. An administrator '
+                f'must add or reactivate it in Django admin → Institution accesses. '
+                f'পাসওয়ার্ড ঠিক আছে, কিন্তু নির্বাচিত প্রতিষ্ঠান/বিভাগের অনুমতি দেওয়া হয়নি।',
+            )
         else:
-            messages.error(request, 'Invalid username, password, or institution access.')
+            inactive_message = _inactive_account_login_message(username, password)
+            messages.error(
+                request,
+                inactive_message or 'Invalid username or password.',
+            )
 
     return render(request, 'students/login.html', {
         'institutions': institutions,
