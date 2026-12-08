@@ -305,3 +305,107 @@ class ResultPerformanceTests(TestCase):
 
     def setUp(self):
         self.client.force_login(self.admin)
+
+
+class MarksEntryPerformanceTests(TestCase):
+    """Marks entry and its edit page stay database-efficient as classes grow."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.institution = Institution.objects.create(name='Marks Entry Performance School', classes='6')
+        cls.admin = get_user_model().objects.create_superuser(
+            'marks-performance-admin', 'marks-performance@example.invalid', 'password',
+        )
+        cls.subject = Subject.objects.create(code='MPRF', name='Marks Performance', full_marks=100)
+        SubjectRequirement.objects.create(
+            institution=cls.institution,
+            admission_class='6',
+            subject=cls.subject,
+            requirement_type='MANDATORY',
+        )
+        cls.small_exam, cls.small_students = cls.make_cohort('A', 8)
+        cls.large_exam, cls.large_students = cls.make_cohort('B', 80)
+
+    @classmethod
+    def make_cohort(cls, section, count):
+        exam = Exam.objects.create(
+            name=f'Marks Performance {section}',
+            exam_type='SECOND_TERM',
+            institution=cls.institution,
+            admission_class='6',
+            section=section,
+            session='2026',
+            is_published=False,
+        )
+        students = Student.objects.bulk_create([
+            Student(
+                institution=cls.institution,
+                student_id=f'MPERF-{section}-{index:03}',
+                name=f'Marks Student {section} {index:03}',
+                admission_class='6',
+                section=section,
+                roll_no=index,
+                admission_year=2026,
+            )
+            for index in range(1, count + 1)
+        ])
+        return exam, students
+
+    def setUp(self):
+        self.client.force_login(self.admin)
+
+    def _save_all(self, exam, students):
+        return self.client.post(
+            reverse('enter_marks', args=[exam.pk, self.subject.pk]),
+            {f'marks_{student.pk}': '75' for student in students},
+        )
+
+    def _load_edit_page(self, exam):
+        return self.client.get(reverse('enter_marks', args=[exam.pk, self.subject.pk]))
+
+    def test_saving_marks_uses_bounded_queries_for_large_cohorts(self):
+        with CaptureQueriesContext(connection) as small_queries:
+            small_response = self._save_all(self.small_exam, self.small_students)
+        with CaptureQueriesContext(connection) as large_queries:
+            large_response = self._save_all(self.large_exam, self.large_students)
+
+        self.assertEqual(small_response.status_code, 302)
+        self.assertEqual(large_response.status_code, 302)
+        self.assertEqual(
+            len(small_queries), len(large_queries),
+            f'Save queries grew with cohort: 8 students={len(small_queries)}, '
+            f'80 students={len(large_queries)}',
+        )
+        self.assertLessEqual(len(large_queries), 35)
+        self.assertEqual(ExamMark.objects.filter(exam=self.small_exam).count(), 8)
+        self.assertEqual(ExamMark.objects.filter(exam=self.large_exam).count(), 80)
+
+    def test_opening_the_edit_grid_uses_bounded_queries(self):
+        ExamMark.objects.bulk_create([
+            ExamMark(
+                exam=exam,
+                student=students[0],
+                subject=self.subject,
+                marks_obtained=75,
+            )
+            for exam, students in (
+                (self.small_exam, self.small_students),
+                (self.large_exam, self.large_students),
+            )
+        ])
+
+        with CaptureQueriesContext(connection) as small_queries:
+            small_response = self._load_edit_page(self.small_exam)
+        with CaptureQueriesContext(connection) as large_queries:
+            large_response = self._load_edit_page(self.large_exam)
+
+        self.assertEqual(small_response.status_code, 200)
+        self.assertEqual(large_response.status_code, 200)
+        self.assertEqual(
+            len(small_queries), len(large_queries),
+            f'Edit-page queries grew with cohort: 8 students={len(small_queries)}, '
+            f'80 students={len(large_queries)}',
+        )
+        self.assertLessEqual(len(large_queries), 20)
+        self.assertEqual(len(small_response.context['students_with_marks']), 8)
+        self.assertEqual(len(large_response.context['students_with_marks']), 80)
