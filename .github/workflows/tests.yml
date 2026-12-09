@@ -126,6 +126,11 @@ jobs:
           LOCAL_SERVER: "True"
           ALLOWED_HOSTS: "192.168.0.10,office-pc.local,localhost"
           P0B_BACKUP_ROOT: "/tmp/ci-backups"
+          # Django 6+ mail.E001 (Error) rejects a development mail backend in
+          # `check --deploy`; naming SMTP keeps this a production-shaped config
+          # without a mail server. The office install itself never runs
+          # `check --deploy` (see docs/OFFLINE_LOCAL_SERVER_BN.md).
+          MAILERS_BACKEND: "django.core.mail.backends.smtp.EmailBackend"
         run: python manage.py check --deploy
 
       - name: Deploy guard — office/LAN mode rejected on a public host (students.E017)
