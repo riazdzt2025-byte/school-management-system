@@ -1,10 +1,28 @@
 # Task Backlog — first production release scope
 
-_Last updated: ২০২৬-১১-০৪ (re-verification session `arena/c0cb5ee3`, base `aec57cd` = `origin/main` after PR #83 — user-referenced branch `arena/6c9ccd2f-school-management-system` does not exist on remote; AT-01, AT-02, EM-01, EM-03 + DB-02/DB-03 + FN-01 merged via PR #80; full **1176 Django + 29 Node pass**, `check` 0, `makemigrations --check` clean (leaf 0054); EM-02 owner-policy blocked; live ops unverified)_
+_Last updated: ২০২৬-১২-০৯ (office/LAN offline arrangement — see the 2026-12-09 update below; previous: ২০২৬-১১-০৪ re-verification session `arena/c0cb5ee3`, base `aec57cd` = `origin/main` after PR #83 — user-referenced branch `arena/6c9ccd2f-school-management-system` does not exist on remote; AT-01, AT-02, EM-01, EM-03 + DB-02/DB-03 + FN-01 merged via PR #80; full **1176 Django + 29 Node pass**, `check` 0, `makemigrations --check` clean (leaf 0054); EM-02 owner-policy blocked; live ops unverified)_
 _Priorities: P0 = required before first production release · P1 = after release · P2 = optional_
 _Status values verified this session: **Complete** / **Partial** / **Missing** / **Unverified** — see tables. Every remaining task lists Task ID, purpose, status, evidence, priority, dependencies, acceptance, tests, migration/data risk, decision, and small-session scope._
 
-**Bengali TL;DR (২০২৬-১১-০৪):** 28-প্রম্পট plan virtually complete — AT-01/AT-02/EM-01/EM-03 merged via PR #80 (2026-11-03), DB-02/DB-03 verified, FN-01 done; re-verified 2026-11-04 on `arena/c0cb5ee3`: **1176 Django + 29 Node pass**, `check` 0, migrations clean (leaf 0054). remaining only owner/live: EM-02 leave policy (⛔), P0-7 / P0-8-live / P1-11-live / P1-10-live / D-8 live Render checks, OF-05 retry-scheduler + deployed bucket verification (issue #66), owner review of open PRs #64/#70/#71/#72. Superseded PRs #79/#40/#23 closed 2026-11-04. SSC restore করা হয়নি। Accounts full fee engine / guardian portal / online payment **future backlog**-এ।
+## Update — 2026-12-09 · অফিস (লোকাল) সার্ভার — ইন্টারনেট ছাড়া কাজ · ✅ কোড/টেস্ট সম্পন্ন (live-unverified)
+
+**User request:** *“৫–৭ দিন নেট নাই তখন আমি প্রতিষ্ঠানের কাজ করব কিভাবে … যা লাগে কর।”*
+
+| Task | Status | Evidence |
+|---|---|---|
+| **OFL-1** `LOCAL_SERVER` মোড | **Complete (local)** | LAN হোস্টে চলে, HTTPS redirect/Secure cookie বন্ধ, photos local disk-এ; fallback SECRET_KEY এখানেও প্রত্যাখ্যাত। `students.W016` (সব check) + `students.E017` (deploy check-এ পাবলিক হোস্ট = Error)। CI-তে ২টি নতুন deploy-guard step। |
+| **OFL-2** এক কমান্ডে অফিস ইনস্টল | **Complete (local)** | `manage.py offline_setup` — `.env` (নিজের SECRET_KEY), migrate, প্রতিষ্ঠান, অ্যাডমিন, `collectstatic`; রিমোট DB দেখলে থেমে যায়; `--write-env/--force/--lan-host`। |
+| **OFL-3** অফিসে সার্ভার চালানো | **Complete (local)** | `manage.py serve_local` (waitress, `0.0.0.0`, LAN ঠিকানা ব্যানার) + `scripts/start_local.bat` / `.sh`। লোকাল মেশিনে 200 যাচাই। |
+| **OFL-4** “সংযোগ নেই” বাংলা পাতা | **Complete (local)** | `/offline/` + `/sw.js` (`OFFLINE_SHELL`, ডিফল্ট বন্ধ); worker শুধু ওই এক পাতা ক্যাশ করে — কোনো ডেটা/POST নয়; ফ্ল্যাগ বন্ধে self-unregister। |
+| **OFL-5** ঘড়ি ঢাকার সময়ে | **Complete (local)** | `TIME_ZONE=Asia/Dhaka` ডিফল্ট (env override), `views.py`-এ `date.today()` → `timezone.localdate()` (৬টি)। রাত ১২–৬টার “আজ” আর পিছিয়ে যায় না। |
+| **OFL-6** CDN-শূন্য পাতা | **Complete (local)** | public admission ৩টি পাতা + `employee_detail.html` লোকাল vendor assets ব্যবহার করে, তাই LAN কম্পিউটারেও ঠিক দেখায়। |
+| **OFL-7** দুই সার্ভারের তথ্য মেলানো | **Missing (ইচ্ছাকৃত)** | কোনো sync নেই; `docs/OFFLINE_LOCAL_SERVER_BN.md` §৮-এ পদ্ধতি (একটাই “আসল” ধরা, কাগজ/Excel কপি দেখে হাতে তোলা)। দুই দিকের অটো-sync ডেটা-সুরক্ষা নীতির (§২ এক লেখার DB) বিরুদ্ধে। |
+
+**প্রমাণ:** `students/test_offline_local_server.py` **৪৩ pass**; full `manage.py test students` → **1542 OK** (5 skipped); `node --test students/js/*.test.js` → **90 pass**; `check` 0; `makemigrations --check` clean (leaf `0063`, নতুন migration নেই)। ইচ্ছাকৃত pin-হালনাগাদ: `test_admission_capacity_trend` (UTC→Dhaka), `test_route_guards` (২টি নতুন পাবলিক রুট), `test_public_admission_status` (`internal_targets`-এ `/static/` বাদ)।
+
+**এখনো বাকি (owner/live):** আসল অফিস কম্পিউটারে `offline_setup` + `start_local.bat`, আসল মোবাইল দিয়ে ল্যান ঠিকানা, রাউটারের ইন্টারনেট কেবল খুলে §৩.৪ চেকলিস্ট, প্রতিদিনের ব্যাকআপ অভ্যাস, এবং নেট ফেরার পর কোনটা “আসল” সার্ভার — সেই সিদ্ধান্ত।
+
+---
 
 ---
 

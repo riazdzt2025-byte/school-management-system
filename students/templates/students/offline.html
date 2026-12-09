@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>সংযোগ নেই — স্কুল সার্ভার</title>
+    {# Deliberately self-contained: this page is shown by the service worker when
+       the server cannot be reached, so it may not fetch any stylesheet, script,
+       font or image. Everything here is inline. #}
+    <style>
+        :root { --navy: #0F2D52; --gold: #C9A227; --bg: #F6F7FA; --ink: #1f2937; --muted: #5b6472; }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink);
+            font-family: 'Segoe UI', 'Noto Sans Bengali', 'Nirmala UI', Tahoma, sans-serif;
+            display: flex; align-items: center; justify-content: center; padding: 24px;
+        }
+        .card {
+            width: 100%; max-width: 620px; background: #fff; border-radius: 16px;
+            box-shadow: 0 10px 30px rgba(15,45,82,0.12); overflow: hidden;
+            border: 1px solid rgba(15,45,82,0.06);
+        }
+        .head {
+            background: linear-gradient(120deg, var(--navy) 0%, #17406e 70%, #1d5189 100%);
+            color: #fff; padding: 28px 26px; text-align: center;
+        }
+        .head .mark {
+            width: 54px; height: 54px; margin: 0 auto 12px; border-radius: 15px;
+            border: 1px solid rgba(201,162,39,0.55); background: rgba(255,255,255,0.08);
+            display: flex; align-items: center; justify-content: center;
+            color: var(--gold); font-size: 1.5rem; font-weight: 700;
+        }
+        .head h1 { margin: 0; font-size: 1.25rem; }
+        .head p { margin: 6px 0 0; opacity: .85; font-size: .92rem; }
+        .body { padding: 24px 26px 26px; }
+        .lead { font-size: 1rem; margin: 0 0 16px; line-height: 1.6; }
+        .lead strong { color: var(--navy); }
+        h2 { font-size: .95rem; margin: 22px 0 8px; color: var(--navy); }
+        ul { margin: 0; padding-left: 20px; line-height: 1.75; font-size: .94rem; }
+        li + li { margin-top: 2px; }
+        .warn {
+            margin-top: 20px; padding: 12px 14px; border-radius: 10px;
+            background: #FEF6E4; border: 1px solid #F2D79B; font-size: .9rem; line-height: 1.6;
+        }
+        .warn b { color: #8a5a00; }
+        .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+        button {
+            font: inherit; cursor: pointer; border-radius: 10px; padding: 11px 18px;
+            border: 1px solid var(--navy); background: var(--navy); color: #fff;
+        }
+        button.secondary { background: #fff; color: var(--navy); }
+        .foot { margin-top: 18px; font-size: .82rem; color: var(--muted); text-align: center; }
+        .en { color: var(--muted); font-size: .88rem; line-height: 1.55; margin-top: 14px; }
+        @media (max-width: 420px) { .body { padding: 20px; } .head { padding: 24px 20px; } }
+    </style>
+</head>
+<body>
+<main class="card">
+    <div class="head">
+        <div class="mark" aria-hidden="true">PK</div>
+        <h1>স্কুল সার্ভারের সঙ্গে সংযোগ নেই</h1>
+        <p>No connection to the school server</p>
+    </div>
+    <div class="body">
+        <p class="lead">
+            এই ব্রাউজার এখন <strong>স্কুলের সার্ভারে পৌঁছাতে পারছে না</strong>। তাই
+            কোনো নতুন তথ্য এখন সেভ করা যাবে না, আর পুরোনো কিছুও “সর্বশেষ” হিসেবে ধরে নেওয়া যাবে না।
+        </p>
+
+        <h2>এখন কী করবেন</h2>
+        <ul>
+            <li><b>অফিসের কম্পিউটার/সার্ভার চালু আছে কি না</b> দেখুন (মিনি-PC-এর পাওয়ার ও স্ক্রিন)।</li>
+            <li>একই <b>Wi-Fi / ল্যানে</b> আছেন কি না দেখুন; মোবাইল হলে মোবাইল ডেটা বন্ধ করে স্কুলের Wi-Fi-তে যুক্ত হোন।</li>
+            <li>রাউটার বন্ধ থাকলে চালু করে ১–২ মিনিট অপেক্ষা করুন।</li>
+            <li>তারপর <b>“আবার চেষ্টা করুন”</b> চাপুন বা পেজটি রিফ্রেশ করুন।</li>
+        </ul>
+
+        <div class="warn">
+            <b>কাগজে লিখে রাখুন:</b> এই সময়ে যে উপস্থিতি, ফি বা নম্বর লিখতে হয়, তা
+            খাতায়/সাদা কাগজে তারিখ ও সময়সহ লিখে রাখুন। সংযোগ ফিরলে সার্ভারে তুলে দিন।
+            <b>নিজের মনে করে পরে “মনে থেকে” তোলার চেষ্টা করবেন না</b> — কাগজের কপিটাই প্রমাণ।
+        </div>
+
+        <div class="actions">
+            <button type="button" onclick="window.location.reload()">আবার চেষ্টা করুন / Retry</button>
+            <button type="button" class="secondary" onclick="window.history.back()">পেছনে যান</button>
+        </div>
+
+        <p class="en">
+            This page is stored on this device by the browser so that it can still be
+            shown when the server is unreachable. It contains no school data. Nothing you
+            typed into the previous page was saved — do not close a form expecting it to
+            reappear later.
+        </p>
+        <p class="foot">
+            {{ SCHOOL_INFO.school_name|default:"Principal Kazi Faruky School" }} ·
+            {{ SCHOOL_INFO.address|default:"West Rakhalia, Raipur, Lakshmipur-3700" }}
+        </p>
+    </div>
+</main>
+</body>
+</html>

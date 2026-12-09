@@ -1173,7 +1173,7 @@ def accounts_admission_queue(request):
 
 
 def _new_receipt_number():
-    return f"ADM-{date.today():%Y}-{uuid4().hex[:10].upper()}"
+    return f"ADM-{timezone.localdate():%Y}-{uuid4().hex[:10].upper()}"
 
 
 def _matching_fee(application):
@@ -1280,7 +1280,7 @@ def _new_money_receipt_number():
     chance a UUID collides.
     """
     for _ in range(50):
-        candidate = f"RC-{date.today():%Y}-{uuid4().hex[:10].upper()}"
+        candidate = f"RC-{timezone.localdate():%Y}-{uuid4().hex[:10].upper()}"
         if not MoneyReceipt.objects.filter(receipt_no=candidate).exists():
             return candidate
     raise IntegrityError('Could not generate a unique money receipt number.')
@@ -1367,7 +1367,7 @@ def accounts_approve_payment(request, pk):
                     receipt = MoneyReceipt.objects.create(
                         student=student, receipt_no=_new_receipt_number(),
                         purpose=application.payment_purpose, amount=application.payment_amount,
-                        date=application.payment_date or date.today(), created_by=request.user,
+                        date=application.payment_date or timezone.localdate(), created_by=request.user,
                     )
                 break
             except IntegrityError:
@@ -2612,7 +2612,7 @@ def attendance_summary(request):
     
     # Date range filters
     from datetime import datetime, timedelta
-    today = date.today()
+    today = timezone.localdate()
     start_date = request.GET.get('start_date')
     end_date = request.GET.get('end_date')
     
@@ -2739,7 +2739,7 @@ def employee_detail(request, pk):
     
     # Get attendance records (last 30 days)
     from datetime import timedelta, date
-    thirty_days_ago = date.today() - timedelta(days=30)
+    thirty_days_ago = timezone.localdate() - timedelta(days=30)
     attendance_records = AttendanceRecord.objects.filter(
         employee=employee,
         date__gte=thirty_days_ago
@@ -4252,7 +4252,7 @@ def student_detail(request, pk):
     
     # Get attendance records (last 30 records)
     from datetime import timedelta, date
-    thirty_days_ago = date.today() - timedelta(days=30)
+    thirty_days_ago = timezone.localdate() - timedelta(days=30)
     attendance_records = AttendanceRecord.objects.filter(
         student=student, 
         date__gte=thirty_days_ago

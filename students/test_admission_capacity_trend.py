@@ -322,6 +322,12 @@ class AdmissionTrendTests(AdmissionReportFixture):
     """The date-bucketed trend: buckets, boundaries, series and windows."""
 
     def test_trend_buckets_per_day_in_chronological_order(self):
+        """Bucket labels are calendar days in the school's timezone (Dhaka).
+
+        Timestamps already inside one Dhaka day 09:00-12:00 UTC (15:00-18:00
+        Dhaka) must land in one bucket; a timestamp far enough into the next
+        UTC day is a separate bucket.
+        """
         self._application(self.institution_a, submitted_at=_utc(2026, 3, 1))
         self._application(self.institution_a, submitted_at=_utc(2026, 3, 1, 12))
         self._application(self.institution_a, submitted_at=_utc(2026, 3, 3))
@@ -336,21 +342,30 @@ class AdmissionTrendTests(AdmissionReportFixture):
         first = response.context['trend_rows'][0]
         self.assertEqual([cell['value'] for cell in first['cells']], [2, 0, 0])
         self.assertEqual(first['cells'][0]['percent'], 100.0)
-        self.assertContains(response, 'Trend per day — day boundaries in UTC')
+        self.assertContains(response, 'Trend per day — day boundaries in Asia/Dhaka')
 
     def test_trend_bucket_boundary_follows_the_timezone(self):
-        """23:01 and 00:01 in Dhaka — one minute apart, on different days."""
+        """23:01 and 00:01 in Dhaka — one minute apart, on different days.
+
+        The default timezone is Dhaka (the school's day), and the report label
+        says which timezone drew the boundary. An explicit UTC override still
+        moves the boundary back — that is what makes this a timezone test and
+        not a coincidence.
+        """
         self._application(self.institution_a, submitted_at=_utc(2026, 1, 1, 17, 1))
         self._application(self.institution_a, submitted_at=_utc(2026, 1, 1, 18, 1))
         self._login(self.admin)
 
-        utc_view = self.client.get(reverse(PAGE))
-        self.assertEqual(_trend_values(utc_view), {'2026-01-01': [2, 0, 0]})
-
-        with timezone.override('Asia/Dhaka'):
-            dhaka_view = self.client.get(reverse(PAGE))
-        self.assertEqual(_trend_values(dhaka_view), {'2026-01-01': [1, 0, 0], '2026-01-02': [1, 0, 0]})
+        dhaka_view = self.client.get(reverse(PAGE))
+        self.assertEqual(
+            _trend_values(dhaka_view), {'2026-01-01': [1, 0, 0], '2026-01-02': [1, 0, 0]}
+        )
         self.assertContains(dhaka_view, 'day boundaries in Asia/Dhaka')
+
+        with timezone.override('UTC'):
+            utc_view = self.client.get(reverse(PAGE))
+        self.assertEqual(_trend_values(utc_view), {'2026-01-01': [2, 0, 0]})
+        self.assertContains(utc_view, 'day boundaries in UTC')
 
     def test_trend_series_are_dated_by_their_own_event(self):
         self._application(

@@ -113,6 +113,46 @@ jobs:
           AWS_S3_CACHE_CONTROL: "private, no-store"
         run: python manage.py check --deploy
 
+      # --- Office / LAN mode (offline arrangement) ---------------------------
+      # LOCAL_SERVER=True is the internet-free office install: no HTTPS redirect,
+      # non-Secure cookies, filesystem photos. Those relaxations are correct on
+      # one computer inside the school network, so the LAN-shaped config must
+      # PASS check --deploy — and a public host name must FAIL it (students.E017),
+      # which is what stops the mode being shipped to the internet by accident.
+      - name: Deploy guard — office/LAN mode passes with LAN hosts
+        env:
+          DEBUG: "False"
+          SECRET_KEY: "ci-ephemeral-${{ github.run_id }}-${{ github.run_attempt }}"
+          LOCAL_SERVER: "True"
+          ALLOWED_HOSTS: "192.168.0.10,office-pc.local,localhost"
+          P0B_BACKUP_ROOT: "/tmp/ci-backups"
+          # Django 6+ mail.E001 (Error) rejects a development mail backend in
+          # `check --deploy`; naming SMTP keeps this a production-shaped config
+          # without a mail server. The office install itself never runs
+          # `check --deploy` (see docs/OFFLINE_LOCAL_SERVER_BN.md).
+          MAILERS_BACKEND: "django.core.mail.backends.smtp.EmailBackend"
+        run: python manage.py check --deploy
+
+      - name: Deploy guard — office/LAN mode rejected on a public host (students.E017)
+        env:
+          DEBUG: "False"
+          SECRET_KEY: "ci-ephemeral-${{ github.run_id }}-${{ github.run_attempt }}"
+          LOCAL_SERVER: "True"
+          ALLOWED_HOSTS: "school.example.invalid,192.168.0.10"
+          P0B_BACKUP_ROOT: "/tmp/ci-backups"
+        run: |
+          set +e
+          output=$(python manage.py check --deploy 2>&1)
+          status=$?
+          set -e
+          echo "$output"
+          if [ $status -eq 0 ]; then
+            echo "::error::LOCAL_SERVER passed check --deploy with a public host — students.E017 guard is broken"
+            exit 1
+          fi
+          echo "$output" | grep -q 'students.E017' \
+            || { echo "::error::deploy check failed, but not via students.E017 — investigate"; exit 1; }
+
       - name: Deploy guard — public student photo media rejected (students.E012)
         env:
           DEBUG: "False"

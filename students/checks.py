@@ -56,6 +56,13 @@ def check_student_photo_storage_private(app_configs=None, **kwargs):
     if getattr(settings, 'DEBUG', True):
         return []
 
+    # LOCAL_SERVER is the office install: one computer, on the school's own
+    # network, whose disk is the durable copy (students.W016 reports the mode).
+    # The cloud rule — private bucket, signed URLs — still applies everywhere
+    # else; E017 makes sure this exemption cannot travel to a public host.
+    if getattr(settings, 'LOCAL_SERVER', False):
+        return []
+
     if not getattr(settings, 'MEDIA_IS_REMOTE', False):
         return [
             Error(
@@ -145,6 +152,10 @@ def check_media_storage_durable(app_configs=None, **kwargs):
     """
     if getattr(settings, 'MEDIA_IS_REMOTE', False):
         # A bucket is off-box by construction — nothing on this disk to lose.
+        return []
+    # LOCAL_SERVER is a deployment whose disk IS the durable copy (the office
+    # computer this app runs on), so there is nothing ephemeral to warn about.
+    if getattr(settings, 'LOCAL_SERVER', False):
         return []
     # DEBUG=False is the signal for "this is a deployment, not a laptop".
     if getattr(settings, 'DEBUG', True):
@@ -285,4 +296,97 @@ def check_backup_root_durable(app_configs=None, **kwargs):
                  "bucket off this machine. See docs/BACKUP_RESTORE_GUIDE.md §4.3.",
             id='students.W014',
         )
+    ]
+
+
+# ---------------------------------------------------------------------------
+# LOCAL_SERVER mode (offline arrangement) — docs/OFFLINE_LOCAL_SERVER_BN.md
+# ---------------------------------------------------------------------------
+
+#: Host names that mean "a machine on the school's own network".
+_LAN_HOST_SUFFIXES = ('.local', '.lan', '.home', '.internal', '.localdomain')
+
+
+def _is_lan_host(host):
+    """True for names a LAN install legitimately uses (192.168.0.10, pc.local)."""
+    import ipaddress
+
+    name = str(host).strip().lower().lstrip('.')
+    if not name:
+        return False
+    if name in ('localhost', '127.0.0.1', '0.0.0.0', '::1', '[::1]'):
+        return True
+    if name.endswith(_LAN_HOST_SUFFIXES):
+        return True
+    try:
+        address = ipaddress.ip_address(name.strip('[]'))
+    except ValueError:
+        return False
+    return address.is_loopback or address.is_private
+
+
+@register(Tags.compatibility)
+def check_local_server_mode(app_configs=None, **kwargs):
+    """LOCAL_SERVER relaxes three production rules on purpose — say so loudly.
+
+    The mode exists to run the app on one office computer behind the school's
+    Wi-Fi: HTTPS redirection and Secure cookies are off because a LAN address
+    has no certificate, and student photos stay on the local disk because that
+    disk IS the durable copy there. On a host reachable from the internet the
+    same switch would ship plain-http login, so this warns on every check and
+    `students.E017` fails the deploy check when a public host is configured.
+    """
+    if not getattr(settings, 'LOCAL_SERVER', False):
+        return []
+    notes = []
+    if getattr(settings, 'MEDIA_IS_REMOTE', False):
+        notes.append('media is in object storage')
+    else:
+        notes.append("student photos are on this computer's disk")
+    if getattr(settings, 'ALLOWED_HOSTS', []) == ['*']:
+        notes.append("ALLOWED_HOSTS is '*'")
+    detail = f" ({'; '.join(notes)})" if notes else ''
+    return [
+        Warning(
+            "LOCAL_SERVER=True is the office/LAN mode: no HTTPS redirect, "
+            "cookies not Secure, filesystem student photos" + detail + ".",
+            hint=(
+                "Correct on one computer inside the school network. On a host "
+                "reachable from the internet, unset LOCAL_SERVER. "
+                "See docs/OFFLINE_LOCAL_SERVER_BN.md §6."
+            ),
+            id='students.W016',
+        ),
+    ]
+
+
+@register(Tags.security, deploy=True)
+def check_local_server_not_public(app_configs=None, **kwargs):
+    """A LOCAL_SERVER install must not carry a public host name.
+
+    `manage.py check --deploy` is what a cloud build runs before shipping. If
+    LOCAL_SERVER is on there, the relaxed HTTPS/media rules would be shipped to
+    the internet, so this is an Error in deploy checks (plain `check` only
+    warns, so an office install is never blocked from starting).
+    """
+    if not getattr(settings, 'LOCAL_SERVER', False):
+        return []
+    public_names = [
+        str(host).strip() for host in getattr(settings, 'ALLOWED_HOSTS', []) or []
+        if str(host).strip() not in ('', '*') and not _is_lan_host(host)
+    ]
+    if not public_names:
+        return []
+    return [
+        Error(
+            "LOCAL_SERVER=True with a public host name ("
+            + ", ".join(public_names) + ") — the LAN relaxations would be "
+            "deployed to the internet.",
+            hint=(
+                "LOCAL_SERVER belongs on the office computer only, where "
+                "ALLOWED_HOSTS lists LAN addresses (192.168.0.10) or '*.local'. "
+                "Unset LOCAL_SERVER on the cloud deployment."
+            ),
+            id='students.E017',
+        ),
     ]
