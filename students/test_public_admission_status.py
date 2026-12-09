@@ -71,11 +71,19 @@ def url_names(source):
 
 
 def internal_targets(html):
-    """href/src values that point back at this site (not CDN, wa.me or anchors)."""
+    """Page links (href) that point back at this site — anchors stay.
+
+    Static assets (``src`` and /static/ hrefs) are deliberately out of scope:
+    the public pages load the app's own Bootstrap/icons/fonts so they also work
+    on a school-LAN counter computer with no internet
+    (docs/OFFLINE_LOCAL_SERVER_BN.md), and those are not internal links.
+    """
     targets = re.findall(r'(?:href|src)="([^"]+)"', html)
     return [
         target for target in targets
-        if not target.startswith(('http://', 'https://', 'mailto:', '#', 'data:'))
+        if not target.startswith(
+            ('http://', 'https://', 'mailto:', '#', 'data:', '/static/')
+        )
     ]
 
 

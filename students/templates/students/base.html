@@ -446,6 +446,19 @@
 </button>
 
 <script defer src="{% static 'students/vendor/bootstrap/js/bootstrap.bundle.min.js' %}"></script>
+{% if offline_available %}
+{# Offline shell: registers the worker whose ONLY job is to show the Bengali
+   "no connection to the school server" page when a page refresh cannot reach
+   the server. It caches that one page and nothing else — no school data. #}
+<script>
+    if ('serviceWorker' in navigator && window.isSecureContext) {
+        window.addEventListener('load', function () {
+            navigator.serviceWorker.register('{% url 'offline_service_worker' %}', { scope: '/' })
+                .catch(function () { /* http on a LAN IP, private mode, etc. */ });
+        });
+    }
+</script>
+{% endif %}
 <script>
     if (window.matchMedia('(max-width: 768px)').matches) {
         document.querySelectorAll('.nav-group > .group-label').forEach(function (label) {

@@ -110,6 +110,7 @@ Existing website: https://school-management-system-27mn.onrender.com/ (do not as
 - [`docs/FREE_TIER_MEDIA_STORAGE.md`](docs/FREE_TIER_MEDIA_STORAGE.md) — why `USE_S3` is needed on Render free tier and how to wire an S3-compatible bucket.
 - [`docs/OWNER_RENDER_OPS_TUTORIAL.md`](docs/OWNER_RENDER_OPS_TUTORIAL.md) — step-by-step owner tutorial for Render persistent disk / bucket / cron.
 - [`docs/PRODUCTION_CHECKLIST.md`](docs/PRODUCTION_CHECKLIST.md) — P0-7 live checklist before release.
+- [`docs/OFFLINE_LOCAL_SERVER_BN.md`](docs/OFFLINE_LOCAL_SERVER_BN.md) — **বাংলায়: ইন্টারনেট না থাকলে (৫–৭ দিন) কীভাবে কাজ চালাবেন** — অফিসের এক কম্পিউটারে সার্ভার (`manage.py serve_local`), একবারের সেটআপ (`manage.py offline_setup`), প্রতিদিনের ব্যাকআপ, নেট ফিরলে লোকাল বনাম ক্লাউড কোনটা “আসল”, আর ব্রাউজারের “সংযোগ নেই” বাংলা পাতা।
 - [`docs/SUBJECT_WORKFLOW_BN.md`](docs/SUBJECT_WORKFLOW_BN.md) — বাংলায়: নতুন বিষয় কোথায় যোগ ও assign করবেন, নম্বর বণ্টন কোথায় সেট করবেন, কোথা থেকে নম্বর দেবেন, কোথায় publish করবেন, আর বিষয় না দেখালে কী কী পরীক্ষা করবেন।
 - [`RESULT_PUBLISHING_GUIDE.md`](RESULT_PUBLISHING_GUIDE.md) — marks, CQ/MCQ/Practical/Weekly Test split, pass rules, publishing results, and the Excel import template.
 - [`docs/PROVISIONAL_RESULT_BN.md`](docs/PROVISIONAL_RESULT_BN.md) — বাংলায়: ১০ বিষয়ের পরীক্ষায় ১/২ বিষয়ের নম্বর বাকি থাকলে সবার F আসে কেন, এখনই অস্থায়ী ফল দেখার Provisional পাতা, বিকল্প উপায়, আর বিষয়ে নম্বর দিতে না পারলে কোথায় দেখবেন।

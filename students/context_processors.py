@@ -36,6 +36,7 @@ def school_info(request):
         from .models import SignupRequest
         pending_signup_count = SignupRequest.objects.filter(status='PENDING').count()
     developer_name, copyright_holder = _branding()
+    offline_available = bool(getattr(settings, 'OFFLINE_SHELL_ENABLED', False))
     return {
         'demo_mode': getattr(settings, 'DEMO_MODE', False),
         'demo_url': getattr(settings, 'DEMO_URL', ''),
@@ -44,4 +45,8 @@ def school_info(request):
         'DEVELOPER_NAME': developer_name,
         'COPYRIGHT_HOLDER': copyright_holder,
         'can_result_analysis': can_result_analysis,
+        # Offline shell (service worker): only fetched by the browser when the
+        # deployment switched it on — see docs/OFFLINE_LOCAL_SERVER_BN.md.
+        'offline_available': offline_available,
+        'offline_shell_url': getattr(settings, 'OFFLINE_SHELL_URL', '/offline/'),
     }

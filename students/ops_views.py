@@ -138,3 +138,61 @@ def backup_download(request, name):
     response['Content-Disposition'] = f'attachment; filename="{folder.name}.zip"'
     response['Content-Length'] = str(tmp_path.stat().st_size)
     return response
+
+
+# ---------------------------------------------------------------------------
+# Offline shell (docs/OFFLINE_LOCAL_SERVER_BN.md)
+# ---------------------------------------------------------------------------
+# What this deliberately is NOT: an offline copy of the application. The school
+# data lives in one database on one server; a page opened from a browser cache
+# would be a second, diverging copy, which is exactly what
+# docs/DATA_SAFETY_STATUS.md §2 forbids. So the service worker caches ONE static
+# page and nothing else — no student records, no HTML pages, no form data — and
+# the page it shows says plainly that work has to wait for the server.
+
+#: Bump when the offline page or the worker's logic changes, so open browsers
+#: drop the old cache on their next visit.
+OFFLINE_CACHE_VERSION = 'v1'
+
+NO_CACHE_HEADERS = {
+    'Cache-Control': 'no-store, max-age=0',
+    'Pragma': 'no-cache',
+    # The worker lives at the root so its scope covers the whole app.
+    'Service-Worker-Allowed': '/',
+}
+
+
+def offline_page(request):
+    """The Bengali "no connection to the school server" page (no login needed).
+
+    It has to render with no session, no database and no network, so it extends
+    no base template and reads nothing from the context processors beyond the
+    school name. It is served from the service-worker cache when the server
+    cannot be reached — which is also why it must not disclose any data.
+    """
+    return render(request, 'students/offline.html', {})
+
+
+def offline_service_worker(request):
+    """``/sw.js`` — real worker when OFFLINE_SHELL is on, neutral stub otherwise.
+
+    Serving the stub (a worker that unregisters itself and clears caches) on
+    every other deployment keeps the URL honest: a browser that visited an
+    install where the shell was enabled cannot keep a stale worker alive after
+    the flag is turned back off.
+    """
+    from django.conf import settings
+
+    response = render(
+        request,
+        'students/sw.js',
+        {
+            'offline_enabled': bool(getattr(settings, 'OFFLINE_SHELL_ENABLED', False)),
+            'offline_url': getattr(settings, 'OFFLINE_SHELL_URL', '/offline/'),
+            'cache_version': OFFLINE_CACHE_VERSION,
+        },
+        content_type='application/javascript',
+    )
+    for header, value in NO_CACHE_HEADERS.items():
+        response[header] = value
+    return response

@@ -628,5 +628,16 @@
     btn.textContent = 'Please wait…';
   });
 </script>
+{% if offline_available %}
+{# Same offline shell as the signed-in pages (see students/templates/students/base.html). #}
+<script>
+    if ('serviceWorker' in navigator && window.isSecureContext) {
+        window.addEventListener('load', function () {
+            navigator.serviceWorker.register('{% url 'offline_service_worker' %}', { scope: '/' })
+                .catch(function () { /* unsupported, or plain http on a LAN IP */ });
+        });
+    }
+</script>
+{% endif %}
 </body>
 </html>

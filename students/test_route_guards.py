@@ -30,9 +30,16 @@ from .models import Institution, InstitutionAccess
 #                                the guardian contact, rate limited, one generic
 #                                answer for every mismatch, noindex, and it
 #                                returns only that applicant's masked name
+#   offline_page               - the Bengali "no connection to the school server"
+#                                page. It must work with no session (that is the
+#                                whole point) and contains no school data at all.
+#   offline_service_worker     - /sw.js for that page: a worker that caches only
+#                                that static page. Empty/inert unless
+#                                OFFLINE_SHELL=True. See
+#                                docs/OFFLINE_LOCAL_SERVER_BN.md §9
 PUBLIC_ROUTE_NAMES = {
     'login', 'public_admission_apply', 'admission_dropdown_options',
-    'public_admission_status', 'signup',
+    'public_admission_status', 'signup', 'offline_page', 'offline_service_worker',
 }
 
 SKIPPED_PREFIXES = ('admin/', 'media', 'static')

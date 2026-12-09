@@ -82,6 +82,11 @@ urlpatterns = [
     path('guide/', ops_views.usage_guide, name='usage_guide'),
     path('backup/', ops_views.backup_home, name='backup_home'),
     path('backup/<str:name>/download/', ops_views.backup_download, name='backup_download'),
+    # Offline shell: a Bengali "no connection" page plus the service worker that
+    # shows it. Enabled per deployment with OFFLINE_SHELL=True; the worker is
+    # inert (and unregisters itself) everywhere else.
+    path('offline/', ops_views.offline_page, name='offline_page'),
+    path('sw.js', ops_views.offline_service_worker, name='offline_service_worker'),
     path('marks/corrections/', views.mark_correction_request_list, name='mark_correction_request_list'),
     path('marks/corrections/add/', views.add_mark_correction_request, name='add_mark_correction_request'),
     path('marks/corrections/student-options/', views.mark_correction_student_options, name='mark_correction_student_options'),

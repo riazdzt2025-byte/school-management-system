@@ -6,9 +6,13 @@
     {# Public page: never indexed, never linked from inside the system (OF-06). #}
     <meta name="robots" content="noindex, nofollow">
     <title>Check Admission Status — Principal Kazi Faruky School And College</title>
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    {# Same release, served with the app: an office/counter computer on the
+       school LAN (or a phone with no mobile data) must still render this page,
+       so nothing here may come from a third-party CDN. #}
+    {% load static %}
+    <link href="{% static 'students/vendor/bootstrap/css/bootstrap.min.css' %}" rel="stylesheet">
+    <link href="{% static 'students/vendor/bootstrap-icons/bootstrap-icons.min.css' %}" rel="stylesheet">
+    <link href="{% static 'students/vendor/fonts/fonts.css' %}" rel="stylesheet">
     <style>
         :root { --navy: #0F2D52; --navy-light: #17406e; --gold: #C9A227; --bg: #F6F7FA; }
         body { font-family: 'Inter', sans-serif; background: var(--bg); margin: 0; }

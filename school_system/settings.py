@@ -23,6 +23,26 @@ SECRET_KEY = os.environ.get(
 # Set DEBUG=False as an environment variable in production.
 DEBUG = os.environ.get('DEBUG', 'True') == 'True'
 
+# LOCAL_SERVER: this installation runs on one computer in the school office and
+# is reached over the school's own Wi-Fi/LAN, with no internet and no HTTPS
+# certificate. It is read here (before the production block) because it decides
+# which production rules apply. See docs/OFFLINE_LOCAL_SERVER_BN.md.
+LOCAL_SERVER = os.environ.get('LOCAL_SERVER', 'False') == 'True'
+
+# A real installation — cloud or office — must have its own SECRET_KEY. The
+# development fallback below is committed to a public repo, so a deployment
+# booting with it would sign sessions with a known key. ALLOW_LOCAL_DEV_KEY=1
+# accepts it explicitly for a throwaway training/demo install.
+if not DEBUG and SECRET_KEY.startswith('django-insecure-'):
+    if not (LOCAL_SERVER and os.environ.get('ALLOW_LOCAL_DEV_KEY') == '1'):
+        from django.core.exceptions import ImproperlyConfigured
+        raise ImproperlyConfigured(
+            "SECRET_KEY is using the default fallback. Set a real SECRET_KEY environment "
+            "variable before running with DEBUG=False (production). On the office "
+            "computer, `python manage.py offline_setup` writes one into .env; a "
+            "training/demo install may set ALLOW_LOCAL_DEV_KEY=1 instead."
+        )
+
 # Production hardening — only activates when DEBUG=False. Development / preview
 # stays unchanged (DEBUG=True allows ALLOWED_HOSTS=['*'], no SSL redirect).
 if not DEBUG:
@@ -33,13 +53,6 @@ if not DEBUG:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SESSION_COOKIE_SAMESITE = 'Lax'
-    # The default fallback SECRET_KEY must never be used in production.
-    if SECRET_KEY.startswith('django-insecure-'):
-        from django.core.exceptions import ImproperlyConfigured
-        raise ImproperlyConfigured(
-            "SECRET_KEY is using the default fallback. Set a real SECRET_KEY environment "
-            "variable before running with DEBUG=False (production)."
-        )
 
 # ALLOWED_HOSTS: comma-separated list via env var, e.g. "myapp.onrender.com,mydomain.com"
 _allowed_hosts = os.environ.get('ALLOWED_HOSTS', '')
@@ -143,12 +156,21 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 LANGUAGE_CODE = 'en-us'
-TIME_ZONE = 'UTC'
+# Everything the school types ("today", attendance dates, "publish on") is a
+# Dhaka date, so the app clock has to be Dhaka time, not UTC. Stored timestamps
+# stay UTC in the database (USE_TZ=True); only the local rendering/`localdate()`
+# follows this. Without it, work saved after 6pm Dhaka time was stamped and
+# dated as the previous day — see docs/OFFLINE_LOCAL_SERVER_BN.md §5.
+TIME_ZONE = os.environ.get('TIME_ZONE', 'Asia/Dhaka')
 USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = 'static/'
-STATIC_ROOT = BASE_DIR / 'staticfiles'
+# Static files are copied here by `collectstatic`. Overridable through the
+# environment for a deployment that keeps them on another disk; unset means the
+# historical `<project>/staticfiles`, which is what every existing deployment
+# uses.
+STATIC_ROOT = Path(os.environ.get('STATIC_ROOT', str(BASE_DIR / 'staticfiles')))
 
 
 # ---------------------------------------------------------------------------
@@ -447,3 +469,38 @@ CACHES = {
     'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'},
     'ratelimit': _RATE_LIMIT_CACHE_BACKENDS[RATE_LIMIT_CACHE],
 }
+
+# ---------------------------------------------------------------------------
+# LOCAL_SERVER mode — the internet-free arrangement (docs/OFFLINE_LOCAL_SERVER_BN.md)
+# ---------------------------------------------------------------------------
+# The school's alternative to "the website is down because the ISP is down" is
+# to run THIS app on one computer in the office and let staff reach it over the
+# office Wi-Fi/LAN. Nothing reaches the internet then, so three production
+# assumptions are relaxed on purpose — and only when LOCAL_SERVER is on:
+#
+#   * the app is reached by a LAN IP (192.168.x.x) or a name (office-pc.local),
+#     which ALLOWED_HOSTS has to accept;
+#   * there is no HTTPS certificate on a LAN address, so the HTTPS redirect and
+#     the Secure cookies are off (a browser drops a Secure cookie over plain
+#     http and login would loop);
+#   * student photos are private PII, but this computer's disk IS the durable
+#     storage (nothing redeploys and wipes it), so the S3 requirement is dropped.
+#
+# `manage.py check` warns (students.W016) whenever this mode is on, and
+# `check --deploy` FAILS (students.E017) if a public host name is configured —
+# so the relaxations cannot be shipped to the internet by accident.
+if LOCAL_SERVER:
+    SECURE_SSL_REDIRECT = False
+    SESSION_COOKIE_SECURE = False
+    CSRF_COOKIE_SECURE = False
+    SESSION_COOKIE_SAMESITE = 'Lax'
+
+# The service worker / offline fallback page. OFF by default so every existing
+# deployment behaves exactly as before: with the flag unset the app exposes an
+# empty `/sw.js` and no browser ever registers a worker. Set OFFLINE_SHELL=True
+# on the office (local) install — and optionally on the cloud copy — to make a
+# refresh with no server answer show the Bengali "no connection" page instead of
+# the browser's own error. It caches NOTHING but that one page: no student data,
+# no HTML pages, no API responses are ever stored on the device.
+OFFLINE_SHELL_ENABLED = _env_flag('OFFLINE_SHELL', default=False)
+OFFLINE_SHELL_URL = '/offline/'
