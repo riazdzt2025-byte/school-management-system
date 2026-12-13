@@ -149,6 +149,28 @@ class EnterMarksDecimalEntryTests(TestCase):
         self._save('')
         self.assertFalse(ExamMark.objects.filter(exam=self.exam).exists())
 
+    def test_saving_stays_on_the_same_subject_instead_of_the_exam_list(self):
+        """Save must not bounce the teacher out to the exam list.
+
+        After a save the exam + subject page comes back (with the values just
+        entered), so the next subject is one "Back to Subjects" click away
+        instead of a fresh exam/subject hunt from the exam list.
+        """
+        response = self._save('৭৫')
+        self.assertRedirects(
+            response, self._marks_url(), fetch_redirect_response=False,
+        )
+        page = self.client.get(response['Location'])
+        self.assertEqual(page.context['exam'].pk, self.exam.pk)
+        self.assertEqual(page.context['subject'].pk, self.subject.pk)
+        self.assertEqual(self._mark().marks_obtained, Decimal('75'))
+
+    def test_a_rejected_value_also_stays_on_the_same_subject(self):
+        response = self._save('101')
+        self.assertRedirects(
+            response, self._marks_url(), fetch_redirect_response=False,
+        )
+
     def test_the_page_renders_decimal_friendly_boxes(self):
         page = self.client.get(self._marks_url())
         self.assertEqual(page.status_code, 200)

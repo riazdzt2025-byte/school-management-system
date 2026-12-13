@@ -6752,7 +6752,12 @@ def enter_marks(request, pk, subject_pk):
             messages.success(request, f'Marks saved for {saved_count} student(s).')
         elif not skipped:
             messages.info(request, 'No marks entered.')
-        return redirect('exam_list')
+        # Stay on this exam + subject (and the picked group) after saving. The
+        # saved numbers reload in the same grid, so a teacher entering a whole
+        # class subject by subject is never bounced out to the exam list and
+        # forced to pick the subject again. "Back to Subjects" and "Exam List"
+        # remain one click away on the page itself.
+        return redirect(marks_page_url)
 
     existing_marks = {
         mark.student_id: mark
