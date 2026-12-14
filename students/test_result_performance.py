@@ -217,8 +217,14 @@ class ResultPerformanceTests(TestCase):
         response = self.client.get(reverse('result_sheet', args=[self.small_exam.pk]))
         parser = Assets()
         parser.feed(response.content.decode())
-        self.assertEqual(len(parser.stylesheets), 3)
-        self.assertTrue(all(url.startswith('/static/students/vendor/') for url in parser.stylesheets))
+        # Every stylesheet is served by this app (never a CDN): the three
+        # vendor sheets plus the app's own sticky-save-bar CSS.
+        self.assertEqual(len(parser.stylesheets), 4)
+        vendor_sheets = [url for url in parser.stylesheets
+                         if url.startswith('/static/students/vendor/')]
+        self.assertEqual(len(vendor_sheets), 3)
+        self.assertIn('/static/students/css/sticky_form_actions.css', parser.stylesheets)
+        self.assertTrue(all(url.startswith('/static/') for url in parser.stylesheets))
         for url in parser.stylesheets:
             self.assertIsNotNone(finders.find(url.removeprefix('/static/')), url)
         bootstrap = next(item for item in parser.scripts if 'bootstrap.bundle' in item['src'])

@@ -79,6 +79,18 @@ Existing website: https://school-management-system-27mn.onrender.com/ (do not as
    - Django authentication and permission-protected operations
    - Department groups for Admission, Exam, HR, and Accounts
    - Creator tracking for money receipts, vouchers, salary sheets, and status changes
+- **Long-form Usability**
+   - Every long entry screen (student admission, marks entry, admission application,
+     receipts/vouchers/salary, TC/certificates, promotion, teacher assignment, exam
+     setup) pins a copy of its Save buttons to the bottom of the screen, so saving
+     never requires scrolling to the end of the form
+   - The bar appears only while the real buttons are off-screen, forwards every
+     click to the real button (keeping `name`/`value`, `confirm()` and browser
+     validation), follows a disabled Save, never prints, and clears the teacher
+     phone bar and the "back to top" button
+   - Opened by two markers: `data-sticky-save` on the `<form>` and
+     `data-sticky-save-button` on the button(s) to mirror
+     (`students/static/students/js/sticky_form_actions.js`)
 
 ## Tech Stack
 - **Backend:** Python, Django 6.1

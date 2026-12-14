@@ -46,7 +46,8 @@
 </form>
 {% endif %}
 
-<form method="post">
+<form method="post" data-sticky-save
+      data-sticky-save-hint="শিক্ষার্থীর নম্বর লিখে নিচে স্ক্রল না করেও সেভ করতে পারবেন।">
     {% csrf_token %}
     <input type="hidden" name="group" value="{{ selected_group }}">
 
@@ -174,7 +175,7 @@
     </div>
     <div class="text-muted small mt-2">{{ total_students }} student(s) listed &middot; a blank box saves nothing, so an
     entirely blank row leaves the student absent in this subject.</div>
-    <button class="btn btn-navy mt-3">Save Marks</button>
+    <button class="btn btn-navy mt-3" data-sticky-save-button>Save Marks</button>
     <a class="btn btn-outline-navy mt-3" href="{% url 'select_marks_subject' exam.pk %}{% if selected_group %}?group={{ selected_group }}{% endif %}">Back to Subjects</a>
     <a class="btn btn-outline-navy mt-3" href="{% url 'exam_list' %}">Exam List</a>
 </form>

@@ -106,12 +106,12 @@
     </a>
     <a class="btn btn-outline-navy btn-sm mb-3" href="{% url 'import_exam_marks' exam.pk %}{% if selected_group %}?group={{ selected_group }}{% endif %}">Change subject</a>
 
-    <form method="post" enctype="multipart/form-data">
+    <form method="post" enctype="multipart/form-data" data-sticky-save>
         {% csrf_token %}
         <input type="hidden" name="subject" value="{{ subject.pk }}">
         <input type="hidden" name="group" value="{{ selected_group }}">
         {{ form.as_p }}
-        <button class="btn btn-navy" type="submit">Upload and Import</button>
+        <button class="btn btn-navy" type="submit" data-sticky-save-button>Upload and Import</button>
         <a class="btn btn-outline-navy" href="{% url 'exam_list' %}">Cancel</a>
     </form>
     {% endif %}

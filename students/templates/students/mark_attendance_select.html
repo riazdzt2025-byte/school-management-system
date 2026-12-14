@@ -7,7 +7,7 @@
             <h4 class="mb-0">Mark Attendance</h4>
         </div>
         <div class="card-body">
-            <form method="post" class="needs-validation">
+            <form method="post" class="needs-validation" data-sticky-save>
                 {% csrf_token %}
                 <div class="row">
                     <div class="col-md-6 mb-3">
@@ -50,7 +50,7 @@
                 {% endif %}
 
                 <div class="d-flex gap-2">
-                    <button type="submit" class="btn btn-primary">Continue</button>
+                    <button type="submit" class="btn btn-primary" data-sticky-save-button>Continue</button>
                     <a href="{% url 'dashboard' %}" class="btn btn-secondary">Cancel</a>
                 </div>
             </form>

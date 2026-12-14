@@ -15,7 +15,7 @@
 </div>
 
 <div class="form-card mt-2">
-    <form method="post">
+    <form method="post" data-sticky-save>
         {% csrf_token %}
         <div class="mb-3"><label class="form-label">Certificate Type</label>{{ form.certificate_type }}
             {% for error in form.certificate_type.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
@@ -27,7 +27,7 @@
             {% for error in form.issued_by.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
         </div>
         {% if form.errors %}<div class="alert alert-danger">Please correct the errors below.</div>{% endif %}
-        <button type="submit" class="btn btn-navy">Issue Certificate</button>
+        <button type="submit" class="btn btn-navy" data-sticky-save-button>Issue Certificate</button>
         <a href="{% url 'certificate_list' student.pk %}" class="btn btn-outline-navy">Cancel</a>
     </form>
 </div>

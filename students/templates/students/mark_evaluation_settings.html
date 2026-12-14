@@ -81,7 +81,7 @@
     {% endif %}
 
     {% if subjects_with_settings %}
-    <form method="post">
+    <form method="post" data-sticky-save>
         <input type="hidden" name="institution" value="{{ selected_institution }}">
         {% csrf_token %}
         <input type="hidden" name="institution" value="{{ selected_institution }}">
@@ -157,7 +157,7 @@
                 </tbody>
             </table>
         </div>
-        <button class="btn btn-navy mt-3">Save All</button>
+        <button class="btn btn-navy mt-3" data-sticky-save-button>Save All</button>
     </form>
     {% elif selected_institution and selected_class and selected_exam_type %}
     <div class="alert alert-warning">

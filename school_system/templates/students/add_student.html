@@ -111,7 +111,8 @@
     </div>
 
     <div class="admission-form-body">
-        <form method="POST" enctype="multipart/form-data" novalidate>
+        <form method="POST" enctype="multipart/form-data" novalidate data-sticky-save
+              data-sticky-save-hint="নিচে স্ক্রল না করেও সেভ করা যাবে — শিক্ষার্থীর তথ্য আগে যাচাই করে নিন।">
             {% csrf_token %}
 
             {% if form.non_field_errors %}
@@ -229,9 +230,9 @@
             <div id="subjects-hint" class="text-muted small">Pick an <strong>Institution</strong> and <strong>Class</strong> above to load this class's subject list.</div>
 
             <div class="form-actions">
-                <button type="submit" class="btn btn-navy"><i class="bi bi-check-circle-fill me-1"></i>{% if student %}Save Changes{% else %}Save Student{% endif %}</button>
+                <button type="submit" class="btn btn-navy" data-sticky-save-button><i class="bi bi-check-circle-fill me-1"></i>{% if student %}Save Changes{% else %}Save Student{% endif %}</button>
                 {% if not student %}
-                <button type="submit" name="save_add_another" value="1" class="btn btn-outline-navy"><i class="bi bi-plus-circle me-1"></i>Save &amp; Add Another</button>
+                <button type="submit" name="save_add_another" value="1" class="btn btn-outline-navy" data-sticky-save-button><i class="bi bi-plus-circle me-1"></i>Save &amp; Add Another</button>
                 {% endif %}
                 <a href="{% url 'student_list' %}" class="btn btn-outline-secondary">Cancel</a>
             </div>

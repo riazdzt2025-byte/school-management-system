@@ -73,7 +73,7 @@
         Exam results are permanent. Use the approved exam names and select class/section from the dropdowns.
     </div>
 
-    <form method="post">
+    <form method="post" data-sticky-save>
         {% csrf_token %}
         <div class="row g-3">
             {% for field in form %}
@@ -313,7 +313,7 @@
         </div>
 
         <div class="d-flex gap-2 mt-3">
-            <button class="btn btn-navy">{% if copy_source %}Save Copy{% else %}Save{% endif %}</button>
+            <button class="btn btn-navy" data-sticky-save-button>{% if copy_source %}Save Copy{% else %}Save{% endif %}</button>
             <a class="btn btn-outline-navy" href="{% url 'exam_list' %}">Cancel</a>
         </div>
     </form>

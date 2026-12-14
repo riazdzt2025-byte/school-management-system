@@ -13,6 +13,7 @@
     <link href="{% static 'students/vendor/bootstrap/css/bootstrap.min.css' %}" rel="stylesheet">
     <link href="{% static 'students/vendor/bootstrap-icons/bootstrap-icons.min.css' %}" rel="stylesheet">
     <link href="{% static 'students/vendor/fonts/fonts.css' %}" rel="stylesheet">
+    <link href="{% static 'students/css/sticky_form_actions.css' %}" rel="stylesheet">
     <style>
         :root { --navy: #0F2D52; --navy-light: #17406e; --gold: #C9A227; --bg: #F6F7FA; }
         body { font-family: 'Inter', sans-serif; background: var(--bg); margin: 0; }
@@ -91,7 +92,8 @@
             Too many submissions from this address. Please wait a few minutes and try again.
         </div>
         {% endif %}
-        <form method="post" novalidate>
+        <form method="post" novalidate data-sticky-save
+              data-sticky-save-hint="নিচে স্ক্রল না করেও আবেদন জমা দিতে পারবেন।">
             {% csrf_token %}
             {% if form.non_field_errors %}
             <div class="alert alert-danger py-2">{{ form.non_field_errors }}</div>
@@ -182,7 +184,7 @@
             </div>
 
             <div class="text-center mt-4">
-                <button type="submit" class="btn btn-navy"><i class="bi bi-send-fill me-1"></i>Submit Application</button>
+                <button type="submit" class="btn btn-navy" data-sticky-save-button><i class="bi bi-send-fill me-1"></i>Submit Application</button>
             </div>
             <p class="form-foot-note">After submitting, the school office will contact you on the given number for the next steps.</p>
         </form>
@@ -193,6 +195,7 @@
     </div>
 </div>
 
+<script src="{% static 'students/js/sticky_form_actions.js' %}"></script>
 <script>
     // Institution -> Class list comes from each institution's stored class list.
     const institutionClasses = {

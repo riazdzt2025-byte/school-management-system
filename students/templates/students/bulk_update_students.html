@@ -11,7 +11,7 @@
 </div>
 
 <div class="table-card p-4 mb-4" style="max-width: 640px;">
-    <form method="POST" action="{% url 'bulk_update_students' %}">
+    <form method="POST" action="{% url 'bulk_update_students' %}" data-sticky-save>
         {% csrf_token %}
         <input type="hidden" name="institution" value="{{ institution.id|default:'' }}">
         <input type="hidden" name="admission_class" value="{{ admission_class }}">
@@ -48,7 +48,7 @@
             </select>
         </div>
 
-        <button type="submit" class="btn btn-navy" onclick="return confirm('Update all selected students?');">Update Students</button>
+        <button type="submit" class="btn btn-navy" data-sticky-save-button onclick="return confirm('Update all selected students?');">Update Students</button>
         <a href="{% url 'student_list' %}" class="btn btn-outline-secondary">Cancel</a>
     </form>
 </div>

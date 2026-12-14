@@ -18,10 +18,10 @@
         <strong>draft</strong> — submit it when you are ready for the office to review.
     </div>
     {% endif %}
-    <form method="post">
+    <form method="post" data-sticky-save>
         {% csrf_token %}
         {{ form.as_p }}
-        <button class="btn btn-navy">Save</button>
+        <button class="btn btn-navy" data-sticky-save-button>Save</button>
         <a href="{% if plan %}{% url 'lesson_plan_detail' plan.pk %}{% else %}{% url 'lesson_plan_list' %}{% endif %}" class="btn btn-outline-navy">Cancel</a>
     </form>
 </div>
