@@ -9,10 +9,10 @@
 
 <div class="table-card p-4">
     <p>{{ employee.name }} - Current: <strong>{{ employee.get_status_display }}</strong></p>
-    <form method="post">
+    <form method="post" data-sticky-save>
         {% csrf_token %}
         {{ form.as_p }}
-        <button class="btn btn-navy">Update Status</button>
+        <button class="btn btn-navy" data-sticky-save-button>Update Status</button>
         <a href="{% url 'employee_list' %}" class="btn btn-outline-navy">Cancel</a>
     </form>
 </div>

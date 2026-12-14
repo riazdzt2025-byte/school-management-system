@@ -29,10 +29,10 @@
         "Contact No" value is used as the guardian contact.
     </div>
 
-    <form method="POST" enctype="multipart/form-data">
+    <form method="POST" enctype="multipart/form-data" data-sticky-save>
         {% csrf_token %}
         {{ form.as_p }}
-        <button type="submit" class="btn btn-navy">Import</button>
+        <button type="submit" class="btn btn-navy" data-sticky-save-button>Import</button>
         <a href="{% url 'student_list' %}" class="btn btn-outline-navy">Cancel</a>
     </form>
 </div>

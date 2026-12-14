@@ -56,7 +56,7 @@
 </div>
 
 <div class="assign-shell">
-<form method="post" novalidate id="teacher-assignment-form">
+<form method="post" novalidate id="teacher-assignment-form" data-sticky-save>
     {% csrf_token %}
 
     {% if form.non_field_errors %}
@@ -152,7 +152,7 @@
         </div>
 
         <div class="d-flex gap-2 mt-3">
-            <button class="btn btn-navy">Save assignment</button>
+            <button class="btn btn-navy" data-sticky-save-button>Save assignment</button>
             <a href="{% url 'teacher_assignment_list' %}" class="btn btn-outline-navy">Cancel</a>
         </div>
     </div>

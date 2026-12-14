@@ -10,6 +10,8 @@
     <link href="{% static 'students/vendor/bootstrap/css/bootstrap.min.css' %}" rel="stylesheet">
     <link href="{% static 'students/vendor/bootstrap-icons/bootstrap-icons.min.css' %}" rel="stylesheet">
     <link href="{% static 'students/vendor/fonts/fonts.css' %}" rel="stylesheet">
+    {# Bottom-pinned Save bar for long forms (data-sticky-save). Screen only. #}
+    <link href="{% static 'students/css/sticky_form_actions.css' %}" rel="stylesheet">
     {% block extra_head %}{% endblock %}
     <style>
         :root {
@@ -446,6 +448,7 @@
 </button>
 
 <script defer src="{% static 'students/vendor/bootstrap/js/bootstrap.bundle.min.js' %}"></script>
+<script defer src="{% static 'students/js/sticky_form_actions.js' %}"></script>
 {% if offline_available %}
 {# Offline shell: registers the worker whose ONLY job is to show the Bengali
    "no connection to the school server" page when a page refresh cannot reach

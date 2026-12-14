@@ -8,7 +8,7 @@
 </div>
 
 <div class="table-card p-4">
-    <form method="post">
+    <form method="post" data-sticky-save>
         {% csrf_token %}
         {% if receipt %}
             <p><strong>Receipt No:</strong> <span class="text-muted">{{ receipt.receipt_no }}</span>
@@ -17,7 +17,7 @@
             <p><small class="text-muted">Receipt No is generated automatically (RC-&lt;year&gt;-&lt;code&gt;).</small></p>
         {% endif %}
         {{ form.as_p }}
-        <button class="btn btn-navy">Save</button>
+        <button class="btn btn-navy" data-sticky-save-button>Save</button>
         <a href="{% url 'money_receipt_list' %}" class="btn btn-outline-navy">Cancel</a>
     </form>
 </div>

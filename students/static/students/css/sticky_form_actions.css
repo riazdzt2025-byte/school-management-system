@@ -1,0 +1,73 @@
+/*
+ * sticky_form_actions.css
+ *
+ * Bottom-pinned copy of a long form's Save buttons, so the office/teacher never
+ * has to scroll to the end of a form just to save it. Markup and behaviour live
+ * in static/students/js/sticky_form_actions.js; this file only styles the bar
+ * it builds. The bar is a screen-only aid: it never prints, and the real
+ * buttons in the form stay exactly where they were.
+ */
+
+.sticky-form-bar {
+    position: fixed;
+    left: var(--sidebar-w, 0px);
+    right: 0;
+    bottom: 0;
+    z-index: 1035;
+    display: none;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    background: #fff;
+    border-top: 2px solid var(--gold, #C9A227);
+    box-shadow: 0 -6px 18px rgba(15, 45, 82, 0.16);
+}
+
+.sticky-form-bar.is-visible { display: flex; }
+
+/* The sidebar keeps the bar clear of its own links on desktop. */
+body.sidebar-collapsed .sticky-form-bar { left: var(--sidebar-w-collapsed, 0px); }
+
+.sticky-form-bar-hint {
+    margin-right: auto;
+    font-size: 0.82rem;
+    color: #6b7785;
+    line-height: 1.3;
+}
+
+.sticky-form-bar-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+
+.sticky-form-bar .sticky-form-bar-btn { min-height: 42px; }
+
+/* Keep the page footer and the last fields clear of the pinned bar. */
+@media screen {
+    body.has-sticky-form-bar .main { padding-bottom: 112px; }
+    body.has-sticky-form-bar.has-teacher-bottomnav .main { padding-bottom: 176px; }
+    /* The round "back to top" button would otherwise sit on the bar. */
+    body.has-sticky-form-bar .back-to-top { bottom: 84px; }
+    body.has-sticky-form-bar.has-teacher-bottomnav .back-to-top { bottom: 148px; }
+}
+
+@media (max-width: 768px) {
+    .sticky-form-bar {
+        left: 0;
+        padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+    }
+    .sticky-form-bar-hint { display: none; }
+    .sticky-form-bar-actions { flex: 1 1 auto; flex-wrap: nowrap; }
+    .sticky-form-bar .sticky-form-bar-btn { flex: 1 1 auto; }
+}
+
+/* A teacher's phone bottom bar sits under this one — clear it. */
+body.has-teacher-bottomnav .sticky-form-bar {
+    bottom: calc(62px + env(safe-area-inset-bottom));
+}
+
+@media print {
+    .sticky-form-bar { display: none !important; }
+}

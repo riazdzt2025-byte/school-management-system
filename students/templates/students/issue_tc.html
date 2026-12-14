@@ -17,11 +17,11 @@
         <div class="col-md-4"><strong>Roll:</strong> {{ student.roll_no|default:'-' }}</div>
     </div>
 
-    <form method="post">
+    <form method="post" data-sticky-save>
         {% csrf_token %}
         {{ form.as_p }}
         <div class="d-flex gap-2 mt-4">
-            <button type="submit" class="btn btn-danger">Issue Certificate</button>
+            <button type="submit" class="btn btn-danger" data-sticky-save-button>Issue Certificate</button>
             <a href="{% url 'student_detail' student.pk %}" class="btn btn-outline-navy">Cancel</a>
         </div>
     </form>

@@ -9,7 +9,7 @@
             <span class="badge bg-light text-dark">{{ attendance_date }}</span>
         </div>
         <div class="card-body">
-            <form method="post">
+            <form method="post" data-sticky-save>
                 {% csrf_token %}
                 <div class="table-responsive">
                     <table class="table table-bordered table-striped align-middle">
@@ -90,7 +90,7 @@
                 </div>
 
                 <div class="d-flex gap-2 mt-3">
-                    <button type="submit" class="btn btn-success">Save Attendance</button>
+                    <button type="submit" class="btn btn-success" data-sticky-save-button>Save Attendance</button>
                     <a href="{% url 'attendance_report' %}" class="btn btn-secondary">Cancel</a>
                 </div>
             </form>
