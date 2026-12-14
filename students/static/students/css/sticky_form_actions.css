@@ -1,37 +1,34 @@
 /*
- * sticky_form_actions.css
- *
- * Bottom-pinned copy of a long form's Save buttons, so the office/teacher never
- * has to scroll to the end of a form just to save it. Markup and behaviour live
- * in static/students/js/sticky_form_actions.js; this file only styles the bar
- * it builds. The bar is a screen-only aid: it never prints, and the real
- * buttons in the form stay exactly where they were.
+ * Top-pinned actions for long forms. The originals remain in the markup for
+ * no-JavaScript users and are hidden on screen only once the toolbar is ready.
+ * The script measures wrapped phone actions and supplies the layout offsets.
  */
 
 .sticky-form-bar {
     position: fixed;
+    top: 0;
+    top: var(--sticky-form-bar-offset, 0px);
     left: var(--sidebar-w, 0px);
     right: 0;
-    bottom: 0;
-    z-index: 1035;
+    z-index: 990; /* Below the sidebar/overlay and mobile menu, above sticky tables. */
     display: none;
     align-items: center;
     gap: 12px;
-    padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    min-height: 60px;
+    padding: calc(8px + env(safe-area-inset-top, 0px)) 16px 8px;
     background: #fff;
-    border-top: 2px solid var(--gold, #C9A227);
-    box-shadow: 0 -6px 18px rgba(15, 45, 82, 0.16);
+    border-bottom: 2px solid var(--gold, #C9A227);
+    box-shadow: 0 6px 18px rgba(15, 45, 82, 0.16);
 }
 
 .sticky-form-bar.is-visible { display: flex; }
 
-/* The sidebar keeps the bar clear of its own links on desktop. */
 body.sidebar-collapsed .sticky-form-bar { left: var(--sidebar-w-collapsed, 0px); }
 
 .sticky-form-bar-hint {
     margin-right: auto;
     font-size: 0.82rem;
-    color: #6b7785;
+    color: #536273;
     line-height: 1.3;
 }
 
@@ -39,33 +36,51 @@ body.sidebar-collapsed .sticky-form-bar { left: var(--sidebar-w-collapsed, 0px);
     display: flex;
     gap: 8px;
     flex-wrap: wrap;
+    align-items: center;
     justify-content: flex-end;
+    margin-left: auto;
 }
 
-.sticky-form-bar .sticky-form-bar-btn { min-height: 42px; }
+.sticky-form-bar .sticky-form-bar-btn {
+    min-height: 42px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+}
 
-/* Keep the page footer and the last fields clear of the pinned bar. */
 @media screen {
-    body.has-sticky-form-bar .main { padding-bottom: 112px; }
-    body.has-sticky-form-bar.has-teacher-bottomnav .main { padding-bottom: 176px; }
-    /* The round "back to top" button would otherwise sit on the bar. */
-    body.has-sticky-form-bar .back-to-top { bottom: 84px; }
-    body.has-sticky-form-bar.has-teacher-bottomnav .back-to-top { bottom: 148px; }
+    html.has-sticky-form-bar {
+        scroll-padding-top: calc(var(--sticky-form-bar-height, 64px) + var(--sticky-page-header-height, 0px) + 12px);
+    }
+    body.has-sticky-form-bar { padding-top: var(--sticky-form-bar-height, 64px); }
+    body.has-sticky-form-bar .page-header { top: var(--sticky-form-bar-height, 64px); }
+    body.has-sticky-form-bar .table-card thead th,
+    body.has-sticky-form-bar .cand-table thead th {
+        top: calc(var(--sticky-form-bar-height, 64px) + var(--sticky-page-header-height, 0px));
+    }
+    body.has-sticky-form-bar .main input,
+    body.has-sticky-form-bar .main select,
+    body.has-sticky-form-bar .main textarea {
+        scroll-margin-top: calc(var(--sticky-form-bar-height, 64px) + var(--sticky-page-header-height, 0px) + 12px);
+    }
+    form.sticky-form-actions-ready .sticky-form-original-control,
+    form.sticky-form-actions-ready .sticky-form-original-actions {
+        display: none !important;
+    }
 }
 
 @media (max-width: 768px) {
-    .sticky-form-bar {
-        left: 0;
-        padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+    .sticky-form-bar,
+    body.sidebar-collapsed .sticky-form-bar {
+        left: 68px; /* The fixed hamburger remains available. */
+        gap: 6px;
+        padding: calc(8px + env(safe-area-inset-top, 0px)) 10px 8px;
     }
+    body.public-admission .sticky-form-bar { left: 0; }
     .sticky-form-bar-hint { display: none; }
-    .sticky-form-bar-actions { flex: 1 1 auto; flex-wrap: nowrap; }
-    .sticky-form-bar .sticky-form-bar-btn { flex: 1 1 auto; }
-}
-
-/* A teacher's phone bottom bar sits under this one — clear it. */
-body.has-teacher-bottomnav .sticky-form-bar {
-    bottom: calc(62px + env(safe-area-inset-bottom));
+    .sticky-form-bar-actions { flex: 1 1 auto; gap: 6px; }
+    .sticky-form-bar .sticky-form-bar-btn { flex: 1 1 auto; min-height: 38px; padding: 6px 8px; font-size: .82rem; }
 }
 
 @media print {

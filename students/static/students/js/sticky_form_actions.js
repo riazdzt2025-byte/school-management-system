@@ -1,30 +1,23 @@
 /*
  * sticky_form_actions.js
  *
- * Pins a copy of a long form's Save buttons to the bottom of the screen, so
- * filing a student, marks sheet, receipt or exam never means scrolling to the
- * end of the page first.
+ * A top-pinned copy of a long form's actions. The real controls stay in the
+ * form as a no-JavaScript fallback; the copy forwards clicks so name/value,
+ * confirm() and native validation keep working. Marked navigation links are
+ * real anchors so open-in-new-tab and their original destinations still work.
  *
- * The page decides what to mirror; this script only follows the markers:
+ *   <form ... data-sticky-save>             a form that gets the bar
+ *   <button data-sticky-save-button>        a button to copy
+ *   <a data-sticky-save-link>               a navigation link to copy
+ *   data-sticky-save-hint="..."             optional wording next to the actions
  *
- *   <form ... data-sticky-save>            a form that may get the bar
- *   ... <button data-sticky-save-button>   the button(s) to copy
- *   data-sticky-save-hint="..."            optional wording next to the buttons
+ * Unmarked inline forms are untouched. The toolbar is always available on a
+ * marked form, never prints, and the originals are hidden only on screen when
+ * JavaScript has installed the toolbar. It measures its own height so wrapped
+ * phone actions, the sticky page header and keyboard scrolling never overlap.
  *
- * Rules the script keeps:
- *
- *   - the bar appears only while the real buttons are off-screen, so a short
- *     form (already fully visible) never grows a floating copy;
- *   - clicking a copy clicks the real button, so its name/value, confirm()
- *     prompt and the browser's own form validation all behave exactly as if
- *     the office user had scrolled down and pressed it;
- *   - the copied buttons stay in sync with their source (a disabled Save stays
- *     disabled) and the bar never prints;
- *   - no marker, no bar: small inline forms (row actions, toggles) are never
- *     touched unless a template marks them.
- *
- * Exposed for the automated tests (node --test students/js/*.test.js):
- *   window.StickyFormActions.shouldShow(sourceVisibleCount)
+ * Exposed for node --test students/js/*.test.js:
+ *   window.StickyFormActions.shouldShow(sourceCount)
  *   window.StickyFormActions.createController(document)
  */
 (function (globalScope) {
@@ -32,186 +25,318 @@
 
     var FORM_SELECTOR = 'form[data-sticky-save]';
     var BUTTON_SELECTOR = '[data-sticky-save-button]';
+    var LINK_SELECTOR = 'a[data-sticky-save-link]';
     var BAR_CLASS = 'sticky-form-bar';
     var VISIBLE_CLASS = 'is-visible';
     var BODY_CLASS = 'has-sticky-form-bar';
-    var DEFAULT_HINT = 'লিখে ফেলেছেন? নিচে স্ক্রল না করেও সেভ করতে পারবেন।';
+    var READY_CLASS = 'sticky-form-actions-ready';
+    var ORIGINAL_GROUP_CLASS = 'sticky-form-original-actions';
+    var ORIGINAL_CONTROL_CLASS = 'sticky-form-original-control';
+    var DEFAULT_HINT = 'লিখে ফেলেছেন? উপরের এই বার থেকেই সেভ বা অন্য পেজে যেতে পারবেন।';
 
-    /* The bar is only needed while every real save button is out of view. */
-    function shouldShow(sourceVisibleCount) {
-        return !sourceVisibleCount || sourceVisibleCount <= 0;
+    function list(node, selector) {
+        var found = node && typeof node.querySelectorAll === 'function'
+            ? node.querySelectorAll(selector) : null;
+        return found ? Array.prototype.slice.call(found) : [];
     }
 
     function textOf(node) {
-        if (!node) return '';
-        if (typeof node.textContent === 'string') return node.textContent;
-        return '';
+        return node && typeof node.textContent === 'string' ? node.textContent : '';
+    }
+
+    function parentOf(node) {
+        return node && (node.parentElement || node.parentNode || node.parent);
+    }
+
+    function childrenOf(node) {
+        if (!node) return [];
+        if (node.children) return Array.prototype.slice.call(node.children);
+        return node.childNodes ? Array.prototype.slice.call(node.childNodes).filter(function (child) {
+            return child.nodeType === 1;
+        }) : [];
+    }
+
+    function isButton(node) {
+        return node && typeof node.getAttribute === 'function' && node.getAttribute('data-sticky-save-button') !== null;
+    }
+
+    function isActionLink(node) {
+        return node && String(node.tagName).toLowerCase() === 'a' && node.classList &&
+            node.classList.contains('btn') && node.getAttribute('href');
+    }
+
+    function unique(nodes) {
+        return nodes.filter(function (node, index) { return nodes.indexOf(node) === index; });
+    }
+
+    function shouldShow(sourceCount) {
+        return sourceCount > 0;
+    }
+
+    function sourceButtons(form) {
+        return list(form, BUTTON_SELECTOR);
+    }
+
+    function sourceLinks(form, buttons) {
+        var links = list(form, LINK_SELECTOR);
+        // Adjacent footer links (e.g. Cancel, Back to Subjects) are also useful
+        // on future forms that only opt in their button. Explicit markers are
+        // still available for links elsewhere inside the form.
+        buttons.forEach(function (button) {
+            var parent = parentOf(button);
+            var siblings = childrenOf(parent);
+            var index = siblings.indexOf(button);
+            if (index < 0) return;
+            for (var i = index + 1; i < siblings.length; i += 1) {
+                var sibling = siblings[i];
+                if (isButton(sibling)) continue;
+                if (isActionLink(sibling)) {
+                    if (links.indexOf(sibling) === -1) links.push(sibling);
+                    continue;
+                }
+                break;
+            }
+        });
+        return links;
+    }
+
+    /* Keep the source button's variant but not its old bottom margin. */
+    function actionClasses(source) {
+        var names = String(source.getAttribute('class') || '').split(/\s+/).filter(function (name) {
+            return name && name !== 'btn' && name !== 'sticky-form-bar-btn' && name !== ORIGINAL_CONTROL_CLASS &&
+                !/^m[trblxyse]?-(?:(?:sm|md|lg|xl|xxl)-)?(?:[0-5]|auto)$/.test(name);
+        });
+        return 'btn sticky-form-bar-btn' + (names.length ? ' ' + names.join(' ') : '');
+    }
+
+    function copyAttribute(source, copy, name) {
+        var value = source.getAttribute(name);
+        if (value !== null && value !== undefined) copy.setAttribute(name, value);
+        else if (typeof copy.removeAttribute === 'function') copy.removeAttribute(name);
+    }
+
+    function copyContent(source, copy) {
+        if (typeof source.innerHTML === 'string') copy.innerHTML = source.innerHTML;
+        else copy.textContent = textOf(source);
+    }
+
+    function syncCopy(source, copy) {
+        copy.setAttribute('class', actionClasses(source));
+        copyContent(source, copy);
+        copyAttribute(source, copy, 'aria-label');
+        copyAttribute(source, copy, 'title');
+        if (isButton(source)) {
+            copy.disabled = source.disabled === true;
+        } else {
+            copyAttribute(source, copy, 'href');
+            copyAttribute(source, copy, 'target');
+            copyAttribute(source, copy, 'rel');
+            copyAttribute(source, copy, 'download');
+            copyAttribute(source, copy, 'aria-current');
+            if (copy.getAttribute('target') === '_blank' && !copy.getAttribute('rel')) {
+                copy.setAttribute('rel', 'noopener');
+            }
+        }
+    }
+
+    function modifiedClick(event) {
+        return event && (event.button > 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey);
+    }
+
+    function clickSource(source) {
+        if (typeof source.click === 'function') {
+            source.click();
+            return;
+        }
+        var form = source.form || (source.closest ? source.closest('form') : null);
+        if (form && typeof form.requestSubmit === 'function') form.requestSubmit(source);
+    }
+
+    function makeCopy(source, doc) {
+        var button = isButton(source);
+        var copy = doc.createElement(button ? 'button' : 'a');
+        if (button) copy.setAttribute('type', 'button');
+        syncCopy(source, copy);
+        copy.addEventListener('click', function (event) {
+            if (button) {
+                if (source.disabled) return;
+                clickSource(source);
+            } else if (!modifiedClick(event)) {
+                // Forward normal clicks to the original (including any inline
+                // handlers); modifier clicks use the copied href natively.
+                if (event && typeof event.preventDefault === 'function') event.preventDefault();
+                clickSource(source);
+            }
+        });
+        return copy;
+    }
+
+    function groupHasOnlyActions(parent, actions) {
+        if (!parent || String(parent.tagName).toLowerCase() !== 'div') return false;
+        var children = childrenOf(parent);
+        if (!children.length || !children.every(function (child) { return actions.indexOf(child) !== -1; })) return false;
+        var nodes = parent.childNodes ? Array.prototype.slice.call(parent.childNodes) : [];
+        return nodes.every(function (node) {
+            return node.nodeType !== 3 || !String(node.nodeValue || '').trim();
+        });
+    }
+
+    function buildBar(form, actions, doc) {
+        var bar = doc.createElement('div');
+        bar.setAttribute('class', BAR_CLASS + ' d-print-none');
+        bar.setAttribute('role', 'group');
+        bar.setAttribute('aria-label', 'Save and navigation actions');
+
+        var hint = doc.createElement('div');
+        hint.setAttribute('class', 'sticky-form-bar-hint');
+        hint.textContent = form.getAttribute('data-sticky-save-hint') || DEFAULT_HINT;
+        bar.appendChild(hint);
+
+        var controls = doc.createElement('div');
+        controls.setAttribute('class', 'sticky-form-bar-actions');
+        var pairs = actions.map(function (source) {
+            var copy = makeCopy(source, doc);
+            controls.appendChild(copy);
+            return { source: source, copy: copy };
+        });
+        bar.appendChild(controls);
+        return { bar: bar, pairs: pairs };
+    }
+
+    function heightOf(node) {
+        if (!node) return 0;
+        if (typeof node.getBoundingClientRect === 'function') {
+            var rect = node.getBoundingClientRect();
+            if (rect && typeof rect.height === 'number' && rect.height > 0) return rect.height;
+        }
+        return typeof node.offsetHeight === 'number' ? node.offsetHeight : 0;
     }
 
     function createController(doc) {
-        var observer = null;
+        var entries = [];
+        var resizeObserver = null;
+        var mutationObserver = null;
+        var listening = false;
+        var root = doc && (doc.documentElement || doc.body);
 
-        function forms() {
-            if (!doc || typeof doc.querySelectorAll !== 'function') return [];
-            var found = doc.querySelectorAll(FORM_SELECTOR);
-            return found ? Array.prototype.slice.call(found) : [];
+        function setHeight(name, height) {
+            if (root && root.style && typeof root.style.setProperty === 'function') {
+                root.style.setProperty(name, Math.ceil(height) + 'px');
+            }
         }
 
-        function sourceButtons(form) {
-            var found = form && typeof form.querySelectorAll === 'function'
-                ? form.querySelectorAll(BUTTON_SELECTOR)
-                : null;
-            return found ? Array.prototype.slice.call(found) : [];
-        }
-
-        /* A copy of the real button: same icon and label, click forwarded. */
-        function makeCopy(source, bar) {
-            var copy = doc.createElement('button');
-            copy.setAttribute('type', 'button');
-            copy.setAttribute('class', 'btn btn-navy sticky-form-bar-btn '
-                + (source.getAttribute('class') || ''));
-            if (typeof source.innerHTML === 'string') {
-                copy.innerHTML = source.innerHTML;
-            } else {
-                copy.textContent = textOf(source);
-            }
-            copy.disabled = source.disabled === true;
-            if (source.getAttribute('aria-label') && !copy.getAttribute('aria-label')) {
-                copy.setAttribute('aria-label', source.getAttribute('aria-label'));
-            }
-            copy.addEventListener('click', function () {
-                if (source.disabled) return;
-                if (typeof source.click === 'function') {
-                    source.click();
-                    return;
+        function measure() {
+            var total = 0;
+            entries.forEach(function (entry) {
+                var height = Math.ceil(heightOf(entry.bar));
+                if (entry.bar.style && typeof entry.bar.style.setProperty === 'function') {
+                    entry.bar.style.setProperty('--sticky-form-bar-offset', total + 'px');
                 }
-                var form = source.form || (source.closest ? source.closest('form') : null);
-                if (form && typeof form.requestSubmit === 'function') {
-                    form.requestSubmit(source);
-                }
+                total += height;
             });
-            return copy;
+            if (total) setHeight('--sticky-form-bar-height', total);
+            var header = doc && typeof doc.querySelector === 'function' ? doc.querySelector('.page-header') : null;
+            if (header) setHeight('--sticky-page-header-height', heightOf(header));
         }
 
-        function buildBar(form, sources) {
-            var bar = doc.createElement('div');
-            bar.setAttribute('class', BAR_CLASS + ' d-print-none');
-            bar.setAttribute('role', 'group');
-            bar.setAttribute('aria-label', 'Save actions');
-
-            var hint = doc.createElement('div');
-            hint.setAttribute('class', 'sticky-form-bar-hint');
-            hint.textContent = form.getAttribute('data-sticky-save-hint') || DEFAULT_HINT;
-            bar.appendChild(hint);
-
-            var actions = doc.createElement('div');
-            actions.setAttribute('class', 'sticky-form-bar-actions');
-            sources.forEach(function (source) {
-                actions.appendChild(makeCopy(source, bar));
+        function sync() {
+            entries.forEach(function (entry) {
+                entry.pairs.forEach(function (pair) { syncCopy(pair.source, pair.copy); });
             });
-            bar.appendChild(actions);
-            return bar;
         }
 
-        function show(bar) {
-            if (!bar) return;
-            bar.classList.add(VISIBLE_CLASS);
-        }
-
-        function hide(bar) {
-            if (!bar) return;
-            bar.classList.remove(VISIBLE_CLASS);
-        }
-
-        function bindVisibility(bar, sources) {
-            var visible = sources.map(function () { return true; });
-
-            function refresh() {
-                var count = visible.filter(Boolean).length;
-                if (shouldShow(count)) show(bar);
-                else hide(bar);
+        function observe() {
+            var Resize = globalScope && globalScope.ResizeObserver;
+            if (typeof Resize === 'function' && !resizeObserver) {
+                resizeObserver = new Resize(measure);
+                entries.forEach(function (entry) { resizeObserver.observe(entry.bar); });
+                var header = doc && typeof doc.querySelector === 'function' ? doc.querySelector('.page-header') : null;
+                if (header) resizeObserver.observe(header);
             }
-
-            function fallbackMeasure() {
-                visible = sources.map(function (source) {
-                    if (typeof source.getBoundingClientRect !== 'function') return false;
-                    var rect = source.getBoundingClientRect();
-                    if (!rect || typeof rect.top !== 'number') return false;
-                    var height = (globalScope && globalScope.innerHeight) || 0;
-                    return rect.bottom > 0 && (!height || rect.top < height);
-                });
-                refresh();
-            }
-
-            var Observer = globalScope && globalScope.IntersectionObserver;
-            if (typeof Observer === 'function' && sources.length) {
-                observer = new Observer(function (entries) {
-                    entries.forEach(function (entry) {
-                        var index = sources.indexOf(entry.target);
-                        if (index !== -1) visible[index] = entry.isIntersecting === true;
+            var Mutation = globalScope && globalScope.MutationObserver;
+            if (typeof Mutation === 'function' && !mutationObserver) {
+                mutationObserver = new Mutation(sync);
+                entries.forEach(function (entry) {
+                    entry.pairs.forEach(function (pair) {
+                        mutationObserver.observe(pair.source, {
+                            attributes: true, attributeFilter: ['disabled', 'class', 'aria-label', 'title', 'href', 'target', 'rel', 'download', 'aria-current'],
+                            childList: true, subtree: true, characterData: true,
+                        });
                     });
-                    refresh();
                 });
-                sources.forEach(function (source) { observer.observe(source); });
-                return;
             }
-
-            /* Very old browsers: measure on scroll instead of observing. */
-            fallbackMeasure();
-            if (globalScope && typeof globalScope.addEventListener === 'function') {
-                globalScope.addEventListener('scroll', fallbackMeasure, { passive: true });
-                globalScope.addEventListener('resize', fallbackMeasure);
+            if (globalScope && typeof globalScope.addEventListener === 'function' && !listening) {
+                globalScope.addEventListener('resize', measure);
+                listening = true;
             }
         }
 
         function attach() {
             var attached = 0;
-            forms().forEach(function (form) {
-                var sources = sourceButtons(form);
-                if (!sources.length || form.getAttribute('data-sticky-save-ready') === '1') {
-                    return;
+            list(doc, FORM_SELECTOR).forEach(function (form) {
+                var buttons = sourceButtons(form);
+                if (!shouldShow(buttons.length) || form.getAttribute('data-sticky-save-ready') === '1') return;
+                var actions = unique(buttons.concat(sourceLinks(form, buttons)));
+                // DOM order matters when links are explicitly placed between buttons.
+                var ordered = list(form, '*');
+                if (ordered.length) {
+                    actions = unique(ordered.filter(function (node) { return actions.indexOf(node) !== -1; }).concat(actions));
                 }
+                var built = buildBar(form, actions, doc);
+                if (!doc.body || typeof doc.body.appendChild !== 'function') return;
                 form.setAttribute('data-sticky-save-ready', '1');
-
-                var bar = buildBar(form, sources);
-                if (doc.body && typeof doc.body.appendChild === 'function') {
-                    doc.body.appendChild(bar);
-                }
-                if (doc.body && doc.body.classList) {
-                    doc.body.classList.add(BODY_CLASS);
-                }
-                bindVisibility(bar, sources);
+                if (form.classList) form.classList.add(READY_CLASS);
+                var groups = unique(actions.map(parentOf)).filter(function (parent) { return groupHasOnlyActions(parent, actions); });
+                actions.forEach(function (source) { if (source.classList) source.classList.add(ORIGINAL_CONTROL_CLASS); });
+                groups.forEach(function (parent) { if (parent.classList) parent.classList.add(ORIGINAL_GROUP_CLASS); });
+                built.bar.classList.add(VISIBLE_CLASS);
+                doc.body.appendChild(built.bar);
+                if (doc.body.classList) doc.body.classList.add(BODY_CLASS);
+                if (root && root.classList) root.classList.add(BODY_CLASS);
+                entries.push({ form: form, bar: built.bar, pairs: built.pairs, groups: groups });
                 attached += 1;
             });
+            if (attached) {
+                measure();
+                observe();
+            }
             return attached;
         }
 
         function detach() {
-            if (observer && typeof observer.disconnect === 'function') {
-                observer.disconnect();
+            if (resizeObserver && typeof resizeObserver.disconnect === 'function') resizeObserver.disconnect();
+            if (mutationObserver && typeof mutationObserver.disconnect === 'function') mutationObserver.disconnect();
+            if (listening && typeof globalScope.removeEventListener === 'function') globalScope.removeEventListener('resize', measure);
+            entries.forEach(function (entry) {
+                if (entry.form.classList) entry.form.classList.remove(READY_CLASS);
+                if (typeof entry.form.removeAttribute === 'function') entry.form.removeAttribute('data-sticky-save-ready');
+                entry.pairs.forEach(function (pair) { if (pair.source.classList) pair.source.classList.remove(ORIGINAL_CONTROL_CLASS); });
+                entry.groups.forEach(function (group) { if (group.classList) group.classList.remove(ORIGINAL_GROUP_CLASS); });
+                var parent = parentOf(entry.bar);
+                if (parent && typeof parent.removeChild === 'function') parent.removeChild(entry.bar);
+            });
+            if (entries.length) {
+                if (doc.body && doc.body.classList) doc.body.classList.remove(BODY_CLASS);
+                if (root && root.classList) root.classList.remove(BODY_CLASS);
+                if (root && root.style && typeof root.style.removeProperty === 'function') {
+                    root.style.removeProperty('--sticky-form-bar-height');
+                    root.style.removeProperty('--sticky-page-header-height');
+                }
             }
-            observer = null;
+            entries = [];
+            resizeObserver = null;
+            mutationObserver = null;
+            listening = false;
         }
 
-        return {
-            attach: attach,
-            detach: detach,
-            sourceButtons: sourceButtons,
-        };
+        return { attach: attach, detach: detach, sourceButtons: sourceButtons, measure: measure };
     }
 
-    var api = {
-        shouldShow: shouldShow,
-        createController: createController,
-    };
-
-    globalScope.StickyFormActions = api;
+    globalScope.StickyFormActions = { shouldShow: shouldShow, createController: createController };
 
     if (typeof document !== 'undefined' && document && typeof document.addEventListener === 'function') {
         if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', function () {
-                createController(document).attach();
-            });
+            document.addEventListener('DOMContentLoaded', function () { createController(document).attach(); });
         } else {
             createController(document).attach();
         }

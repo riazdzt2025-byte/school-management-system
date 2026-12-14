@@ -112,7 +112,7 @@
         <input type="hidden" name="group" value="{{ selected_group }}">
         {{ form.as_p }}
         <button class="btn btn-navy" type="submit" data-sticky-save-button>Upload and Import</button>
-        <a class="btn btn-outline-navy" href="{% url 'exam_list' %}">Cancel</a>
+        <a data-sticky-save-link class="btn btn-outline-navy" href="{% url 'exam_list' %}">Cancel</a>
     </form>
     {% endif %}
 </div>

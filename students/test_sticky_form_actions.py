@@ -1,20 +1,8 @@
-"""Bottom-pinned Save bar for long forms (2026-12-14 owner request).
+"""Top-pinned Save and navigation actions for long forms.
 
-The owner's complaint: on the long data-entry screens the Save button sits at
-the very bottom, so filing a student, a marks sheet or a receipt meant
-scrolling to the end of the page first.
-
-The fix is one shared, opt-in mechanism:
-
-* ``students/static/students/css/sticky_form_actions.css`` styles the bar,
-  ``students/static/students/js/sticky_form_actions.js`` builds it, and both
-  are loaded by ``base.html`` (and by the standalone public admission page);
-* a template opts in with ``data-sticky-save`` on the form and
-  ``data-sticky-save-button`` on the button(s) to mirror.
-
-These tests pin the contracts that keep that mechanism honest: every opted-in
-form has at least one button to mirror, the assets are actually loaded, the
-bar never prints, and the real buttons stay in the form untouched.
+The toolbar is opt-in, always available while editing, and never prints. The
+original controls remain in the form for browsers without JavaScript; footer
+navigation is mirrored as real links, including marks' subject/exam routes.
 """
 import re
 from pathlib import Path
@@ -24,16 +12,15 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
+from .models import Exam, Institution, Student, Subject, SubjectRequirement
+
 APP_TEMPLATES = Path(settings.BASE_DIR) / 'students' / 'templates' / 'students'
 PROJECT_TEMPLATES = Path(settings.BASE_DIR) / 'school_system' / 'templates' / 'students'
 STATIC = Path(settings.BASE_DIR) / 'students' / 'static' / 'students'
 
-FORM_MARKER = 'data-sticky-save'
-BUTTON_MARKER = 'data-sticky-save-button'
-# Prose and comments mention the attribute names too, so look for them where
-# they matter: on a real <form> / <button> tag.
-FORM_RE = re.compile(r'<form\b[^>]*\bdata-sticky-save\b', re.IGNORECASE)
-BUTTON_RE = re.compile(r'<button\b[^>]*\bdata-sticky-save-button\b', re.IGNORECASE)
+FORM_RE = re.compile(r'<form\b[^>]*\bdata-sticky-save(?=\s|=|>)', re.IGNORECASE)
+BUTTON_RE = re.compile(r'<button\b[^>]*\bdata-sticky-save-button(?=\s|=|>)', re.IGNORECASE)
+LINK_RE = re.compile(r'<a\b[^>]*\bdata-sticky-save-link(?=\s|=|>)', re.IGNORECASE)
 CSS_PATH = STATIC / 'css' / 'sticky_form_actions.css'
 JS_PATH = STATIC / 'js' / 'sticky_form_actions.js'
 
@@ -51,33 +38,20 @@ class StickyFormMarkerTests(TestCase):
                 offenders.append(path.name)
         self.assertEqual(offenders, [], 'a marked form with nothing to mirror')
 
-    def test_buttons_are_only_marked_inside_marked_templates(self):
-        offenders = [
-            path.name for path in template_paths()
-            if BUTTON_RE.search(path.read_text(encoding='utf-8'))
-            and not FORM_RE.search(path.read_text(encoding='utf-8'))
-        ]
-        self.assertEqual(offenders, [], 'a mirrored button on a form that never gets the bar')
+    def test_buttons_and_links_are_only_marked_inside_marked_templates(self):
+        for path in template_paths():
+            source = path.read_text(encoding='utf-8')
+            if BUTTON_RE.search(source) or LINK_RE.search(source):
+                self.assertIsNotNone(FORM_RE.search(source), path.name)
 
     def test_the_long_entry_screens_are_all_opted_in(self):
         expected = {
-            'add_student.html',              # school_system/templates — student admission
-            'admission_application_form.html',
-            'add_exam.html',
-            'enter_marks.html',
-            'mark_evaluation_settings.html',
-            'mark_attendance_bulk.html',
-            'import_students.html',
-            'import_exam_marks.html',
-            'add_money_receipt.html',
-            'add_voucher.html',
-            'add_salary_sheet.html',
-            'add_employee.html',
-            'issue_tc.html',
-            'issue_certificate.html',
-            'student_promotion.html',
-            'teacher_assignment_form.html',
-            'public_admission_form.html',
+            'add_student.html', 'admission_application_form.html', 'add_exam.html',
+            'enter_marks.html', 'mark_evaluation_settings.html', 'mark_attendance_bulk.html',
+            'import_students.html', 'import_exam_marks.html', 'add_money_receipt.html',
+            'add_voucher.html', 'add_salary_sheet.html', 'add_employee.html',
+            'issue_tc.html', 'issue_certificate.html', 'student_promotion.html',
+            'teacher_assignment_form.html', 'public_admission_form.html',
         }
         marked = {
             path.name for path in template_paths()
@@ -85,9 +59,16 @@ class StickyFormMarkerTests(TestCase):
         }
         self.assertEqual(expected - marked, set(), 'these forms should offer the pinned Save bar')
 
+    def test_marks_and_student_navigation_are_marked_for_the_top_bar(self):
+        marks = (APP_TEMPLATES / 'enter_marks.html').read_text(encoding='utf-8')
+        self.assertEqual(len(LINK_RE.findall(marks)), 2)
+        self.assertIn('Back to Subjects', marks)
+        self.assertIn('Exam List', marks)
+        student = (PROJECT_TEMPLATES / 'add_student.html').read_text(encoding='utf-8')
+        self.assertIsNotNone(LINK_RE.search(student))
+        self.assertIn('Cancel', student)
+
     def test_row_action_and_toggle_forms_stay_untouched(self):
-        # Small inline forms (publish toggle, row buttons) must never grow a
-        # floating bar — they are always in view where they are used.
         for name in ('_exam_row_actions.html', 'notice_list.html',
                      'subject_requirement_list.html', 'salary_sheet_list.html'):
             source = (APP_TEMPLATES / name).read_text(encoding='utf-8')
@@ -97,38 +78,57 @@ class StickyFormMarkerTests(TestCase):
 class StickyFormAssetTests(TestCase):
     def test_base_layout_loads_the_bar_css_and_script(self):
         base = (APP_TEMPLATES / 'base.html').read_text(encoding='utf-8')
-        self.assertIn("students/css/sticky_form_actions.css", base)
-        self.assertIn("students/js/sticky_form_actions.js", base)
+        self.assertIn('students/css/sticky_form_actions.css', base)
+        self.assertIn('students/js/sticky_form_actions.js', base)
 
     def test_the_public_admission_page_loads_them_too(self):
         page = (APP_TEMPLATES / 'public_admission_form.html').read_text(encoding='utf-8')
-        self.assertIn("students/css/sticky_form_actions.css", page)
-        self.assertIn("students/js/sticky_form_actions.js", page)
+        self.assertIn('students/css/sticky_form_actions.css', page)
+        self.assertIn('students/js/sticky_form_actions.js', page)
+        self.assertIn('<body class="public-admission">', page)
 
-    def test_bar_css_is_fixed_to_the_bottom_and_never_prints(self):
+    def test_bar_css_is_fixed_to_the_top_and_never_prints(self):
         css = CSS_PATH.read_text(encoding='utf-8')
         bar_block = css.split('.sticky-form-bar {', 1)[1].split('}', 1)[0]
         self.assertIn('position: fixed', bar_block)
-        self.assertIn('bottom: 0', bar_block)
+        self.assertIn('top: 0', bar_block)
+        self.assertNotRegex(bar_block, r'(?<![-\w])bottom:')
         self.assertIn('.sticky-form-bar.is-visible', css)
         print_block = css.split('@media print {', 1)[1]
         self.assertIn('.sticky-form-bar { display: none !important; }', print_block)
 
-    def test_phone_bar_clears_the_teacher_bottom_nav(self):
+    def test_phone_bar_reserves_the_hamburger_but_public_page_uses_full_width(self):
         css = CSS_PATH.read_text(encoding='utf-8')
-        self.assertIn('body.has-teacher-bottomnav .sticky-form-bar', css)
-        self.assertIn('body.has-sticky-form-bar .main', css)
+        mobile = css.split('@media (max-width: 768px) {', 1)[1].split('@media print', 1)[0]
+        self.assertIn('left: 68px', mobile)
+        self.assertIn('body.public-admission .sticky-form-bar { left: 0; }', mobile)
+        self.assertIn('flex-wrap: wrap', css)
+        self.assertNotIn('body.has-teacher-bottomnav .sticky-form-bar', css)
 
-    def test_the_page_reserves_room_so_the_bar_never_covers_the_last_field(self):
+    def test_page_and_sticky_headers_reserve_room_for_the_top_bar(self):
         css = CSS_PATH.read_text(encoding='utf-8')
-        space_block = css.split('@media screen {', 1)[1].split('}', 1)[0]
-        self.assertIn('padding-bottom', space_block)
+        screen = css.split('@media screen {', 1)[1].split('@media (max-width', 1)[0]
+        self.assertIn('body.has-sticky-form-bar { padding-top: var(--sticky-form-bar-height', screen)
+        self.assertIn('body.has-sticky-form-bar .page-header { top: var(--sticky-form-bar-height', screen)
+        self.assertIn('scroll-padding-top', screen)
+        self.assertIn('scroll-margin-top', screen)
 
-    def test_the_script_shows_the_bar_only_while_the_real_buttons_are_off_screen(self):
+    def test_original_controls_are_only_hidden_on_screen_after_js_is_ready(self):
+        css = CSS_PATH.read_text(encoding='utf-8')
+        screen = css.split('@media screen {', 1)[1].split('@media (max-width', 1)[0]
+        self.assertIn('form.sticky-form-actions-ready .sticky-form-original-control', screen)
+        self.assertIn('form.sticky-form-actions-ready .sticky-form-original-actions', screen)
+        self.assertIn('display: none !important', screen)
+        self.assertNotIn('sticky-form-original-control', css.split('@media print {', 1)[1])
+
+    def test_script_always_shows_marked_forms_and_measures_responsive_layout(self):
         script = JS_PATH.read_text(encoding='utf-8')
-        self.assertIn('IntersectionObserver', script)
         self.assertIn('form[data-sticky-save]', script)
         self.assertIn('[data-sticky-save-button]', script)
+        self.assertIn('a[data-sticky-save-link]', script)
+        self.assertIn('ResizeObserver', script)
+        self.assertIn('MutationObserver', script)
+        self.assertIn('built.bar.classList.add(VISIBLE_CLASS)', script)
 
 
 class StickyFormRenderTests(TestCase):
@@ -138,15 +138,15 @@ class StickyFormRenderTests(TestCase):
         )
         self.client.force_login(self.user)
 
-    def test_add_student_page_mirrors_both_save_buttons(self):
+    def test_add_student_page_mirrors_both_save_buttons_and_cancel(self):
         response = self.client.get(reverse('add_student'))
         self.assertEqual(response.status_code, 200)
         html = response.content.decode('utf-8')
         self.assertIn('data-sticky-save', html)
         self.assertIn('data-sticky-save-button', html)
-        # The real buttons keep their own behaviour.
         self.assertIn('name="save_add_another"', html)
         self.assertIn('Save Student', html)
+        self.assertIn(f'data-sticky-save-link href="{reverse("student_list")}"', html)
 
     def test_expense_voucher_form_is_opted_in(self):
         response = self.client.get(reverse('add_voucher'))
@@ -154,8 +154,41 @@ class StickyFormRenderTests(TestCase):
         html = response.content.decode('utf-8')
         self.assertIn('<form method="post" data-sticky-save>', html)
         self.assertIn('data-sticky-save-button', html)
+        self.assertIn(f'data-sticky-save-link href="{reverse("voucher_list")}"', html)
 
-    def test_usage_guide_mentions_the_pinned_save_button(self):
+    def test_marks_page_exposes_subject_and_exam_navigation_with_group(self):
+        institution = Institution.objects.create(name='Top Actions School', classes='9')
+        subject = Subject.objects.create(code='TOP1', name='Top Paper', full_marks=100)
+        SubjectRequirement.objects.create(
+            institution=institution, admission_class='9', group='SCI',
+            subject=subject, requirement_type='MANDATORY',
+        )
+        exam = Exam.objects.create(
+            name='Top Exam', exam_type='FIRST_TERM', institution=institution,
+            admission_class='9', session='2026',
+        )
+        Student.objects.create(
+            institution=institution, student_id='TOP001', name='Top Student',
+            admission_class='9', section='A', roll_no=1, group='SCI', admission_year=2026,
+        )
+        response = self.client.get(reverse('enter_marks', args=[exam.pk, subject.pk]), {'group': 'SCI'})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, f'href="{reverse("select_marks_subject", args=[exam.pk])}?group=SCI"')
+        self.assertContains(response, f'href="{reverse("exam_list")}"')
+        self.assertContains(response, 'data-sticky-save-link')
+        self.assertContains(response, 'Back to Subjects')
+        self.assertContains(response, 'Exam List')
+
+    def test_public_admission_keeps_its_original_submit_as_a_fallback(self):
+        response = self.client.get(reverse('public_admission_apply'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'data-sticky-save-button')
+        self.assertContains(response, 'Submit Application')
+        self.assertContains(response, 'class="public-admission"')
+
+    def test_usage_guide_explains_top_save_and_navigation(self):
         response = self.client.get(reverse('usage_guide'))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'id="sticky-save-tip"')
+        self.assertContains(response, 'উপরে ভেসে থাকা সেভ ও পেজের লিংক')
+        self.assertContains(response, 'Back to Subjects / Exam List')

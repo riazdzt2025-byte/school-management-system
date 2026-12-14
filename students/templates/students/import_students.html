@@ -33,7 +33,7 @@
         {% csrf_token %}
         {{ form.as_p }}
         <button type="submit" class="btn btn-navy" data-sticky-save-button>Import</button>
-        <a href="{% url 'student_list' %}" class="btn btn-outline-navy">Cancel</a>
+        <a data-sticky-save-link href="{% url 'student_list' %}" class="btn btn-outline-navy">Cancel</a>
     </form>
 </div>
 </div>
