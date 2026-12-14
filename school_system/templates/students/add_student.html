@@ -112,7 +112,7 @@
 
     <div class="admission-form-body">
         <form method="POST" enctype="multipart/form-data" novalidate data-sticky-save
-              data-sticky-save-hint="নিচে স্ক্রল না করেও সেভ করা যাবে — শিক্ষার্থীর তথ্য আগে যাচাই করে নিন।">
+              data-sticky-save-hint="উপরের বার থেকেই সেভ করা যাবে — শিক্ষার্থীর তথ্য আগে যাচাই করে নিন।">
             {% csrf_token %}
 
             {% if form.non_field_errors %}
@@ -234,7 +234,7 @@
                 {% if not student %}
                 <button type="submit" name="save_add_another" value="1" class="btn btn-outline-navy" data-sticky-save-button><i class="bi bi-plus-circle me-1"></i>Save &amp; Add Another</button>
                 {% endif %}
-                <a href="{% url 'student_list' %}" class="btn btn-outline-secondary">Cancel</a>
+                <a data-sticky-save-link href="{% url 'student_list' %}" class="btn btn-outline-secondary">Cancel</a>
             </div>
         </form>
     </div>

@@ -76,7 +76,7 @@
         }
     </style>
 </head>
-<body>
+<body class="public-admission">
 <div class="hero">
     <div class="crest"><i class="bi bi-mortarboard-fill"></i></div>
     <h1>Principal Kazi Faruky School And College</h1>
@@ -93,7 +93,7 @@
         </div>
         {% endif %}
         <form method="post" novalidate data-sticky-save
-              data-sticky-save-hint="নিচে স্ক্রল না করেও আবেদন জমা দিতে পারবেন।">
+              data-sticky-save-hint="উপরের বার থেকেই আবেদন জমা দিতে পারবেন।">
             {% csrf_token %}
             {% if form.non_field_errors %}
             <div class="alert alert-danger py-2">{{ form.non_field_errors }}</div>

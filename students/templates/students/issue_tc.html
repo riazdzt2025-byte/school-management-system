@@ -22,7 +22,7 @@
         {{ form.as_p }}
         <div class="d-flex gap-2 mt-4">
             <button type="submit" class="btn btn-danger" data-sticky-save-button>Issue Certificate</button>
-            <a href="{% url 'student_detail' student.pk %}" class="btn btn-outline-navy">Cancel</a>
+            <a data-sticky-save-link href="{% url 'student_detail' student.pk %}" class="btn btn-outline-navy">Cancel</a>
         </div>
     </form>
 </div>

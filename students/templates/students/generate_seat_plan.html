@@ -22,7 +22,7 @@
         <div class="form-text">{{ form.room_config.help_text }}</div>
         {% if form.room_config.errors %}<div class="text-danger">{{ form.room_config.errors }}</div>{% endif %}
         <button class="btn btn-navy mt-3" data-sticky-save-button>Generate</button>
-        <a class="btn btn-outline-navy mt-3" href="{% url 'seat_plan_list' exam.pk %}">Cancel</a>
+        <a data-sticky-save-link class="btn btn-outline-navy mt-3" href="{% url 'seat_plan_list' exam.pk %}">Cancel</a>
     </form>
 </div>
 {% endblock %}

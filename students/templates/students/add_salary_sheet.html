@@ -12,7 +12,7 @@
         {% csrf_token %}
         {{ form.as_p }}
         <button class="btn btn-navy" data-sticky-save-button>Save</button>
-        <a href="{% url 'salary_sheet_list' %}" class="btn btn-outline-navy">Cancel</a>
+        <a data-sticky-save-link href="{% url 'salary_sheet_list' %}" class="btn btn-outline-navy">Cancel</a>
     </form>
 </div>
 {% endblock %}

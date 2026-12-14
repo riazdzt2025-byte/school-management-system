@@ -1,6 +1,6 @@
 # Task Backlog — first production release scope
 
-_Last updated: ২০২৬-১২-১৪ (নিচে-পিন করা সেভ বার — UX-SAVE-1..3, শুধু template/static; previous: ২০২৬-১২-০৯ office/LAN offline arrangement — see the 2026-12-09 update below; previous: ২০২৬-১১-০৪ re-verification session `arena/c0cb5ee3`, base `aec57cd` = `origin/main` after PR #83 — user-referenced branch `arena/6c9ccd2f-school-management-system` does not exist on remote; AT-01, AT-02, EM-01, EM-03 + DB-02/DB-03 + FN-01 merged via PR #80; full **1176 Django + 29 Node pass**, `check` 0, `makemigrations --check` clean (leaf 0054); EM-02 owner-policy blocked; live ops unverified)_
+_Last updated: ২০২৬-১২-১৪ (উপরে ভেসে থাকা সেভ ও নেভিগেশন বার — UX-SAVE-1..3, শুধু template/static; previous: ২০২৬-১২-০৯ office/LAN offline arrangement — see the 2026-12-09 update below; previous: ২০২৬-১১-০৪ re-verification session `arena/c0cb5ee3`, base `aec57cd` = `origin/main` after PR #83 — user-referenced branch `arena/6c9ccd2f-school-management-system` does not exist on remote; AT-01, AT-02, EM-01, EM-03 + DB-02/DB-03 + FN-01 merged via PR #80; full **1176 Django + 29 Node pass**, `check` 0, `makemigrations --check` clean (leaf 0054); EM-02 owner-policy blocked; live ops unverified)_
 _Priorities: P0 = required before first production release · P1 = after release · P2 = optional_
 _Status values verified this session: **Complete** / **Partial** / **Missing** / **Unverified** — see tables. Every remaining task lists Task ID, purpose, status, evidence, priority, dependencies, acceptance, tests, migration/data risk, decision, and small-session scope._
 
@@ -10,13 +10,13 @@ _Status values verified this session: **Complete** / **Partial** / **Missing** /
 
 | Task | Status | Evidence |
 |---|---|---|
-| **UX-SAVE-1** নিচে-পিন করা সেভ বার | **Complete (local)** | `students/static/students/css/sticky_form_actions.css` + `students/static/students/js/sticky_form_actions.js`; `base.html` (ও standalone public admission পাতায়) লোড হয় |
-| **UX-SAVE-2** কোন ফর্মে | **Complete (local)** | অপ্ট-ইন মার্কার: ফর্মে `data-sticky-save`, বাটনে `data-sticky-save-button`। ২১টি দীর্ঘ ফর্মে যুক্ত (শিক্ষার্থী ভর্তি/সম্পাদনা, ভর্তি আবেদন ও পাবলিক আবেদন, নম্বর এন্ট্রি, মার্ক ইভ্যালুয়েশন, হাজিরা, ইমপোর্ট, মনি রিসিট/ভাউচার/বেতন, TC/সার্টিফিকেট, প্রমোশন, শিক্ষক অ্যাসাইনমেন্ট, পরীক্ষা তৈরি, নোটিশ/রুটিন/পাঠ-পরিকল্পনা, সিট প্ল্যান) |
-| **UX-SAVE-3** ব্যবহার-নির্দেশনা | **Complete (local)** | `/guide/`-এ বাংলা ধাপ ৭ (*নিচে স্ক্রল না করেই সেভ*), `id="sticky-save-tip"` |
+| **UX-SAVE-1** উপরে-পিন করা সেভ ও নেভিগেশন বার | **Complete (local)** | `students/static/students/css/sticky_form_actions.css` + `students/static/students/js/sticky_form_actions.js`; `base.html` (ও standalone public admission পাতায়) লোড হয় |
+| **UX-SAVE-2** কোন ফর্মে | **Complete (local)** | অপ্ট-ইন মার্কার: ফর্মে `data-sticky-save`, বাটনে `data-sticky-save-button`, নেভিগেশনে `data-sticky-save-link` (পাশের footer লিংক অটো শনাক্ত)। ২১টি দীর্ঘ ফর্মে যুক্ত (শিক্ষার্থী ভর্তি/সম্পাদনা, ভর্তি আবেদন ও পাবলিক আবেদন, নম্বর এন্ট্রি, মার্ক ইভ্যালুয়েশন, হাজিরা, ইমপোর্ট, মনি রিসিট/ভাউচার/বেতন, TC/সার্টিফিকেট, প্রমোশন, শিক্ষক অ্যাসাইনমেন্ট, পরীক্ষা তৈরি, নোটিশ/রুটিন/পাঠ-পরিকল্পনা, সিট প্ল্যান) |
+| **UX-SAVE-3** ব্যবহার-নির্দেশনা | **Complete (local)** | `/guide/`-এ বাংলা ধাপ ৭ (*উপরে ভেসে থাকা সেভ ও পেজের লিংক*), `id="sticky-save-tip"` |
 
-**নিয়ম:** বার তখনই দেখায় যখন আসল বাটন পর্দার বাইরে (IntersectionObserver); ক্লিক আসল বাটনেই যায় (name/value, `confirm()`, ব্রাউজার ভ্যালিডেশন অপরিবর্তিত); সারি-অ্যাকশন/টগল ফর্ম ছোঁয়া হয় না; প্রিন্টে বার থাকে না; ফোনে শিক্ষকের বটম-বার ও “উপরে ফিরুন” বাটনের সঙ্গে ওভারল্যাপ হয় না।
+**নিয়ম:** বার সবসময় উপরে থাকে; নিচের আসল বাটন/লিংক JavaScript চালু থাকলে আর দেখায় না, JavaScript বন্ধে fallback থাকে; ক্লিক আসল বাটনেই যায় (name/value, `confirm()`, ব্রাউজার ভ্যালিডেশন অপরিবর্তিত); নম্বর এন্ট্রিতে Back to Subjects ও Exam List উপরে আছে; সারি-অ্যাকশন/টগল ফর্ম ছোঁয়া হয় না; প্রিন্টে বার থাকে না; ফোনে শিক্ষকের বটম-নেভিগেশন ও “উপরে ফিরুন” বাটনের সঙ্গে ওভারল্যাপ হয় না।
 
-**প্রমাণ:** `students/test_sticky_form_actions.py` ১৩ pass; `node --test students/js/*.test.js` (নতুন `sticky_form_actions.test.js` সহ) pass; `check` 0; `makemigrations --check` clean (কোনো নতুন migration নেই — শুধু template/static)।
+**প্রমাণ:** `students/test_sticky_form_actions.py` ও `students/js/sticky_form_actions.test.js`; সম্পূর্ণ Django suite **1561 (5 skipped)**, Node **105 pass**, ডেস্কটপ/মোবাইল ব্রাউজারে উপরের বার, নেভিগেশন, সেভ ও no-JS fallback যাচাই; `check` 0; `makemigrations --check` clean (কোনো নতুন migration নেই — শুধু template/static)।
 
 ---
 
