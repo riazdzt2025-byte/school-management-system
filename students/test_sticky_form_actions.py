@@ -113,6 +113,31 @@ class StickyFormAssetTests(TestCase):
         self.assertIn('scroll-padding-top', screen)
         self.assertIn('scroll-margin-top', screen)
 
+    def test_table_headers_are_not_pushed_down_inside_their_scrollable_cards(self):
+        """The bar must never offset thead th by its own height.
+
+        .table-card (overflow: hidden) and .table-responsive (overflow-x: auto)
+        are scroll containers, so position: sticky on thead th binds to the
+        card, not the page. A positive top then pushes the column header down
+        inside the card and it floats in the middle of the table over the
+        student rows — the misplaced Roll / Student ID / Name / Marks Obtained
+        row seen on Enter Marks. The candidate table in add_exam has the same
+        wrapper (max-height scroll box), so it must keep top: 0 too.
+        """
+        css = re.sub(r'/\*.*?\*/', '', CSS_PATH.read_text(encoding='utf-8'), flags=re.S)
+        screen = css.split('@media screen {', 1)[1].split('@media (max-width', 1)[0]
+        self.assertNotRegex(
+            screen, r'(?:table-card|cand-table)\s+thead\s+th\s*\{[^}]*\btop\s*:',
+            'sticky table headers inside a scrollable card must keep their own top edge',
+        )
+
+    def test_marks_grid_keeps_the_sticky_header_rule_from_base(self):
+        base = (APP_TEMPLATES / 'base.html').read_text(encoding='utf-8')
+        self.assertIn('position: sticky; top: 0; z-index: 10;', base)
+        marks = (APP_TEMPLATES / 'enter_marks.html').read_text(encoding='utf-8')
+        self.assertIn('<div class="table-card">', marks)
+        self.assertIn('<div class="table-responsive">', marks)
+
     def test_original_controls_are_only_hidden_on_screen_after_js_is_ready(self):
         css = CSS_PATH.read_text(encoding='utf-8')
         screen = css.split('@media screen {', 1)[1].split('@media (max-width', 1)[0]
