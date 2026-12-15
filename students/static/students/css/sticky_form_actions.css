@@ -55,10 +55,17 @@ body.sidebar-collapsed .sticky-form-bar { left: var(--sidebar-w-collapsed, 0px);
     }
     body.has-sticky-form-bar { padding-top: var(--sticky-form-bar-height, 64px); }
     body.has-sticky-form-bar .page-header { top: var(--sticky-form-bar-height, 64px); }
-    body.has-sticky-form-bar .table-card thead th,
-    body.has-sticky-form-bar .cand-table thead th {
-        top: calc(var(--sticky-form-bar-height, 64px) + var(--sticky-page-header-height, 0px));
-    }
+    /*
+     * Table column headers are deliberately NOT offset by the bar height.
+     * A .table-card (overflow: hidden) or a .table-responsive wrapper
+     * (overflow-x: auto) is a scroll container, so position: sticky on thead
+     * th binds to the card, not the page. A positive top pushes the header
+     * down inside the card and it lands in the middle of the table, over the
+     * student rows (seen on Enter Marks: Roll / Student ID / Name floating
+     * between rows). add_exam's .cand-table sits in a max-height scroll box
+     * for the same reason. Both keep top: 0 from base.html, which pins the
+     * header to the top of its own table while that table scrolls.
+     */
     body.has-sticky-form-bar .main input,
     body.has-sticky-form-bar .main select,
     body.has-sticky-form-bar .main textarea {
