@@ -115,6 +115,79 @@
         .result-footer { flex-direction: column; }
     }
 
+    /* Screen theme matches the navy cards and striped tables used by the
+       Special Exam Result page. Print rules below intentionally stay separate. */
+    @media screen {
+        .result-toolbar {
+            background: var(--bg, #f6f7fa);
+            box-shadow: 0 4px 10px -4px rgba(15, 45, 82, .12);
+        }
+        .result-toolbar.is-stuck { border-bottom-color: rgba(15, 45, 82, .12); }
+        .result-toolbar .toolbar-title { color: var(--navy, #0f2d52); font-size: .9rem; font-weight: 700; }
+        .result-paper {
+            padding: 20px;
+            border: 0;
+            border-radius: 14px;
+            background: #fff;
+            box-shadow: 0 4px 14px rgba(15, 45, 82, .06);
+        }
+        .print-masthead h1 { color: var(--navy, #0f2d52); }
+        .print-masthead .masthead-line,
+        .print-masthead .masthead-exam,
+        .print-masthead .masthead-title { color: #475569; }
+        .print-masthead .masthead-exam { color: var(--navy, #0f2d52); }
+        .print-meta { color: #64748b; }
+        .print-meta span {
+            display: inline-block;
+            margin: 3px 4px;
+            padding: 5px 10px;
+            border: 1px solid #e2e8f0;
+            border-radius: 999px;
+            background: #f8fafc;
+        }
+        .result-notice { border-radius: 10px; }
+        .result-table-card {
+            overflow: hidden;
+            border-radius: 12px;
+            background: #fff;
+            box-shadow: 0 4px 14px rgba(15, 45, 82, .06);
+        }
+        .result-table-card th {
+            border-color: #d8e0ea;
+            color: #fff;
+            background: var(--navy, #0f2d52);
+            font-size: .88rem;
+            font-weight: 600;
+        }
+        .result-table-card th small { color: rgba(255, 255, 255, .82); font-size: .78rem; }
+        .result-table-card td {
+            border-color: #e5eaf0;
+            color: #334155;
+            background: #fff;
+            font-size: .88rem;
+        }
+        .result-table-card tbody tr:nth-child(odd) td { background: #f8fafc; }
+        .result-table-card tbody tr:hover td { background: rgba(15, 45, 82, .055); }
+        .result-table-card td.student-col { color: #1e293b; font-weight: 500; }
+        .result-table-card td.total-col,
+        .result-table-card td.gpa-col,
+        .result-table-card td.grade-col,
+        .result-table-card td.place-col { color: var(--navy, #0f2d52); font-weight: 700; }
+        .mark-number, .grade-badge { color: inherit; }
+        .subject-codes { color: #64748b; }
+        .result-help { color: #64748b; }
+        .result-footer { border-top-color: #e2e8f0; color: #64748b; }
+        .brief-stats { border-color: #e2e8f0; border-radius: 12px; background: #f8fafc; }
+        .stat { border-color: #e2e8f0; border-radius: 10px; }
+        .stat-value { color: var(--navy, #0f2d52); }
+        .result-sign-off .sign-off-title { color: var(--navy, #0f2d52); border-bottom-color: #d8e0ea; }
+
+        @media (max-width: 768px) {
+            .result-paper { padding: 14px 10px; }
+            .print-meta { text-align: left; }
+        }
+    }
+
     @page { size: A4 landscape; margin: 6mm 6mm 24mm;
         /* Signature space for the Guide Teacher under every printed page */
         @bottom-center {
