@@ -169,8 +169,10 @@ class PrintReadabilityTests(TestCase):
     def test_page_margins_leave_room_for_larger_type(self):
         stylesheet = (TEMPLATES / 'result_sheet.html').read_text(encoding='utf-8')
         # The bottom margin must leave room for the guide-teacher signature
-        # footer that is printed on every page (@page @bottom-center).
-        self.assertIn('@page { size: A4 landscape; margin: 6mm 6mm 24mm;', stylesheet)
+        # footer that is printed on every page (@page @bottom-center), and the
+        # side margins must clear the unprintable strip of a physical printer
+        # (4–7mm) so the left/right edge of the register is never shaved off.
+        self.assertIn('@page { size: A4 landscape; margin: 6mm 9mm 24mm;', stylesheet)
         self.assertIn('@bottom-center', stylesheet)
         # The printed footer is English, like the rest of the sheet.
         self.assertIn("Guide Teacher's signature", stylesheet)
@@ -178,7 +180,7 @@ class PrintReadabilityTests(TestCase):
                           'the Full Mark Sheet must print in English only')
 
     def test_ten_subject_sheet_keeps_a_usable_name_and_mark_column(self):
-        """A4 landscape is 297mm wide; at a 6mm margin that is ~1077 CSS px.
+        """A4 landscape is 297mm wide; at the 9mm side margins that is ~1055 CSS px.
 
         With ten subject columns the browser distributes the fixed percentages,
         so what matters is that the name column still fits a full Bengali name
@@ -198,7 +200,7 @@ class PrintReadabilityTests(TestCase):
                     + 10 * widths['subject-col'] + widths['total-col'] + widths['gpa-col']
                     + widths['grade-col']
                     + 3 * widths['count-col'] + widths['place-col'])
-        sheet_px = (297 - 12) * 96 / 25.4
+        sheet_px = (297 - 18) * 96 / 25.4
         scale = sheet_px / declared
         self.assertGreaterEqual(widths['student-col-width'] * scale, 175)
         self.assertGreaterEqual(widths['subject-col'] * scale, 55)
@@ -324,9 +326,10 @@ class RegisterSummaryColumnTests(TestCase):
         self.assertIn('class="total-col"', first_row)
         self.assertIn('class="gpa-col"', first_row)
         self.assertIn('class="place-col"', first_row)
-        self.assertEqual(first_row.count('class="count-col"'), 3)
+        # The F count carries the grey-band marker class; S and A+ stay plain.
+        self.assertEqual(first_row.count('class="count-col"'), 2)
         # Topper: nothing failed, three papers passed.
-        self.assertIn('<td class="count-col">0</td>', first_row)
+        self.assertIn('<td class="count-col fail-col">0</td>', first_row)
         self.assertIn('<td class="count-col">3</td>', first_row)
 
     def test_the_old_stacked_cells_are_gone(self):
