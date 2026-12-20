@@ -173,6 +173,9 @@
         .result-table-card td.gpa-col,
         .result-table-card td.grade-col,
         .result-table-card td.place-col { color: var(--navy, #0f2d52); font-weight: 700; }
+        /* The F count is the examiner's danger column: a light grey band makes
+           failed-subject counts stand apart from S and A+ at a glance. */
+        .result-table-card td.fail-col { background: #e9ecef !important; }
         .mark-number, .grade-badge { color: inherit; }
         .subject-codes { color: #64748b; }
         .result-help { color: #64748b; }
@@ -188,7 +191,10 @@
         }
     }
 
-    @page { size: A4 landscape; margin: 6mm 6mm 24mm;
+    /* 9mm side margins keep the Roll column clear of the unprintable strip a
+       physical printer cannot reach (typically 4–7mm), so the left edge of the
+       register is never shaved off. Bottom stays 24mm for the signature line. */
+    @page { size: A4 landscape; margin: 6mm 9mm 24mm;
         /* Signature space for the Guide Teacher under every printed page */
         @bottom-center {
             content: "Guide Teacher's signature : ________________________________________";
@@ -227,6 +233,14 @@
         .result-table-card td.mark-cell { padding-left: 5px; text-align: left; }
         .result-table-card td.grade-col { font-weight: 700; }
         .result-table-card td.place-col { padding-right: 6px; text-align: right; }
+        /* F column: the same light grey band on paper so the failure counts
+           read apart from S/A+; print-color-adjust keeps the shading even
+           when the browser drops background graphics. */
+        .result-table-card th.fail-col, .result-table-card td.fail-col {
+            background: #e9ecef !important;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
         .mark-number { color: #000 !important; font-size: 9.5pt; }
         .grade-badge { color: #000 !important; background: transparent !important; border: 0 !important; font-size: 9.5pt; }
         .failed-mark .mark-row, .absent-mark.subject-failed .mark-row { font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
@@ -373,7 +387,7 @@
                                 <th scope="col">Total</th>
                                 <th scope="col">GPA</th>
                                 <th scope="col">Grade</th>
-                                <th scope="col" class="count-head" title="Number of subjects failed">F</th>
+                                <th scope="col" class="count-head fail-col" title="Number of subjects failed">F</th>
                                 <th scope="col" class="count-head" title="Number of subjects passed">S</th>
                                 <th scope="col" class="count-head" title="Number of subjects graded A+">A+</th>
                                 <th scope="col">Place</th>
@@ -401,7 +415,7 @@
                                 <td class="total-col">{% if r.has_marks %}{{ r.total_obtained|floatformat:"-2" }}{% else %}—{% endif %}</td>
                                 <td class="gpa-col">{{ r.gpa|default_if_none:"—" }}</td>
                                 <td class="grade-col" title="Result: {{ r.status }}" aria-label="{{ r.grade|default:'—' }} — {{ r.status }}">{% if r.status == 'No Marks' %}—{% else %}<span class="grade-label">{{ r.grade|default:"—" }}</span>{% endif %}</td>
-                                <td class="count-col">{% if r.status == 'No Marks' %}—{% else %}{{ r.failed_subject_count }}{% endif %}</td>
+                                <td class="count-col fail-col">{% if r.status == 'No Marks' %}—{% else %}{{ r.failed_subject_count }}{% endif %}</td>
                                 <td class="count-col">{% if r.status == 'No Marks' %}—{% else %}{{ r.passed_subject_count }}{% endif %}</td>
                                 <td class="count-col">{% if r.status == 'No Marks' %}—{% else %}{{ r.a_plus_count }}{% endif %}</td>
                                 <td class="place-col">{{ r.position|ordinal }}</td>
@@ -516,6 +530,27 @@
         sync();
         window.addEventListener('scroll', onScroll, { passive: true });
         window.addEventListener('resize', function () { measure(); sync(); });
+    })();
+</script>
+<script>
+    // A print job must start at the top of the sheet: a browser capturing a
+    // scrolled page can shift the layout, which shows up as content cut off
+    // at the paper's edge (typically the left side). Save the reader's place,
+    // jump to the top for the print snapshot, then put them back afterwards.
+    (function () {
+        var saved = null;
+        window.addEventListener('beforeprint', function () {
+            saved = { x: window.scrollX, y: window.scrollY };
+            window.scrollTo(0, 0);
+            document.querySelectorAll('.result-table-wrap').forEach(function (wrap) {
+                wrap.scrollLeft = 0;
+            });
+        });
+        window.addEventListener('afterprint', function () {
+            if (!saved) return;
+            window.scrollTo(saved.x, saved.y);
+            saved = null;
+        });
     })();
 </script>
 {% if perms.students.add_exammark and exam.is_published %}<script src="{% static 'students/js/result_cell_shortcut.js' %}"></script>{% endif %}

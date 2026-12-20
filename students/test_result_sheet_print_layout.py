@@ -205,6 +205,45 @@ class PaperRegisterLayoutTests(TestCase):
         self.assertIn('background: #fff !important', print_css)
         self.assertNotIn('text-overflow: ellipsis', stylesheet)
 
+    def test_failed_count_column_is_a_light_grey_band(self):
+        """The F column must read apart from S/A+ as a light grey band.
+
+        On screen and on paper the failed-subject counts sit in their own
+        shaded column so an examiner can spot them at a glance; the print rule
+        also pins print-color-adjust so the shading survives a browser that
+        drops background graphics.
+        """
+        _response, html = self.get_sheet()
+        table = RegisterParser(html)
+        f_header = next(cell for cell in table.headers if cell['text'] == 'F')
+        self.assertIn('fail-col', f_header['attrs']['class'])
+        passing = next(row for row in table.rows if row[0]['text'] == '59')
+        # Total | GPA | Grade | F | S | A+ | Place → F is four cells from the end.
+        self.assertIn('fail-col', passing[-4]['attrs']['class'])
+        stylesheet = (Path(settings.BASE_DIR) / 'students/templates/students/result_sheet.html').read_text()
+        screen_css = stylesheet.split('@media screen {', 1)[1].split('@page', 1)[0]
+        self.assertIn('.result-table-card td.fail-col { background: #e9ecef !important; }', screen_css)
+        print_css = stylesheet.split('@media print {', 1)[1]
+        self.assertIn(
+            '.result-table-card th.fail-col, .result-table-card td.fail-col {', print_css)
+        self.assertIn('background: #e9ecef !important', print_css)
+        self.assertIn('print-color-adjust: exact', print_css)
+
+    def test_print_starts_from_the_top_of_the_register(self):
+        """A scrolled register must not be captured shifted for printing.
+
+        A browser snapshotting a scrolled page can shift the layout, which
+        shows up as content cut off at the paper's edge (usually the left).
+        The sheet resets window and table scroll for the print job, then
+        restores the reader's place afterwards.
+        """
+        _response, html = self.get_sheet()
+        self.assertIn("window.addEventListener('beforeprint'", html)
+        self.assertIn("window.scrollTo(0, 0)", html)
+        self.assertIn("document.querySelectorAll('.result-table-wrap')", html)
+        self.assertIn('wrap.scrollLeft = 0', html)
+        self.assertIn("window.addEventListener('afterprint'", html)
+
     def test_signature_block_sits_at_the_foot_of_the_last_page(self):
         _response, html = self.get_sheet()
         stylesheet = (Path(settings.BASE_DIR) / 'students/templates/students/result_sheet.html').read_text()
