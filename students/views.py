@@ -7,12 +7,13 @@ from django.contrib.auth import authenticate, get_user_model, login
 from django.http import HttpResponse, HttpResponseNotAllowed, JsonResponse, Http404
 import logging
 
+from django.core import signing
 from django.core.cache import caches
 from django.core.exceptions import ValidationError, PermissionDenied
 from django.db import IntegrityError, connection, transaction
 from django.db.utils import OperationalError, ProgrammingError
 from .pagination import paginate_list
-from . import result_exports
+from . import result_exports, student_id_update
 from django.db.models import Sum, Q, Count, F, Max
 from django.db.models.functions import TruncDate
 from django.urls import reverse
@@ -34,6 +35,7 @@ from .models import (
 )
 from .forms import (
     StudentForm, SubjectForm, SubjectRequirementForm, DiscontinueStudentForm, ExcelImportForm,
+    StudentIdUpdateForm,
     TransferCertificateForm,
     CertificateForm,
     ExamForm, auto_exam_name, ExamExcelImportForm, GenerateSeatPlanForm, EmployeeForm,
@@ -5891,6 +5893,92 @@ def download_import_template(request):
     response["Content-Disposition"] = 'attachment; filename="student_import_template.xlsx"'
     wb.save(response)
     return response
+
+
+# ---------------- Student IDs by roll ----------------
+
+_STUDENT_ID_UPDATE_SALT = 'students.update-student-ids'
+
+
+@login_required
+@permission_required('students.change_student', raise_exception=True)
+def update_student_ids(request):
+    """Set the Student IDs of one class from a Roll No. / ID No. sheet.
+
+    Two steps: the upload only shows what would change; the second POST carries
+    the signed sheet back and applies it if the preview is still accurate."""
+    institutions = _visible_institutions(request)
+    template = 'students/update_student_ids.html'
+
+    if request.method == 'POST' and 'sheet' in request.POST:
+        try:
+            sheet = signing.loads(request.POST['sheet'], salt=_STUDENT_ID_UPDATE_SALT)
+        except signing.BadSignature:
+            messages.error(request, 'The preview is no longer valid. Upload the file again.')
+            return redirect('update_student_ids')
+        institution = get_object_or_404(institutions, pk=sheet['institution'])
+        admission_class, section, rows = sheet['admission_class'], sheet['section'], sheet['rows']
+        try:
+            plan = student_id_update.build_plan(institution, admission_class, section, rows)
+            if plan['name_differs'] and not request.POST.get('names_checked'):
+                messages.error(request, 'Tick the box to confirm that the differing names were checked.')
+            else:
+                plan, applied = student_id_update.apply_plan(
+                    request.user, institution, admission_class, section, rows,
+                    request.POST.get('fingerprint', ''),
+                )
+                if applied:
+                    note = f"{len(plan['changes'])} student ID(s) updated for class {admission_class}."
+                    if plan['displaced']:
+                        note += f" {len(plan['displaced'])} student(s) not on the list got a new ID."
+                    if plan['skipped']:
+                        note += f" {len(plan['skipped'])} row(s) of the sheet were not applied."
+                    messages.success(request, note)
+                    return redirect(f"{reverse('student_list')}?" + urlencode({
+                        'institution': institution.pk, 'admission_class': admission_class, 'section': section,
+                    }))
+                messages.warning(
+                    request,
+                    'Student records changed after the preview, so nothing was saved. Check the new preview below.',
+                )
+        except student_id_update.SheetError as exc:
+            messages.error(request, str(exc))
+            return redirect('update_student_ids')
+        except IntegrityError:
+            messages.error(request, 'Another change used one of these IDs at the same moment. Nothing was saved; try again.')
+            return redirect('update_student_ids')
+        return render(request, template, {
+            'plan': plan, 'sheet': request.POST['sheet'], 'institution': institution,
+            'admission_class': admission_class, 'section': section,
+        })
+
+    if request.method == 'POST':
+        form = StudentIdUpdateForm(request.POST, request.FILES, institutions=institutions)
+        if form.is_valid():
+            institution = form.cleaned_data['institution']
+            admission_class, section = form.cleaned_data['admission_class'], form.cleaned_data['section']
+            try:
+                rows = student_id_update.read_sheet(form.cleaned_data['excel_file'])
+                plan = student_id_update.build_plan(institution, admission_class, section, rows)
+            except student_id_update.SheetError as exc:
+                for error in exc.errors:
+                    form.add_error('excel_file', error)
+            else:
+                return render(request, template, {
+                    'plan': plan, 'institution': institution,
+                    'admission_class': admission_class, 'section': section,
+                    'sheet': signing.dumps({
+                        'institution': institution.pk, 'admission_class': admission_class,
+                        'section': section, 'rows': rows,
+                    }, salt=_STUDENT_ID_UPDATE_SALT, compress=True),
+                })
+    else:
+        form = StudentIdUpdateForm(institutions=institutions, initial={
+            'institution': _resolve_requested_institution(request, request.GET.get('institution')),
+            'admission_class': request.GET.get('admission_class'),
+            'section': request.GET.get('section'),
+        })
+    return render(request, template, {'form': form})
 
 
 # ---------------- Exam Views ----------------

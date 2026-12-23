@@ -32,6 +32,7 @@ urlpatterns = [
     path('add/', views.add_student, name='add_student'),
     path('students/import/', views.import_students, name='import_students'),
     path('students/import/template/', views.download_import_template, name='download_import_template'),
+    path('students/update-ids/', views.update_student_ids, name='update_student_ids'),
     path('edit/<int:pk>/', views.edit_student, name='edit_student'),
     path('delete/<int:pk>/', views.delete_student, name='delete_student'),
     path('students/archived/', views.archived_students, name='archived_students'),
