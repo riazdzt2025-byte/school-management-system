@@ -714,6 +714,32 @@ class ExcelImportForm(forms.Form):
         return f
 
 
+class StudentIdUpdateForm(ExcelImportForm):
+    """Which class the uploaded Roll No. / ID No. sheet belongs to."""
+    institution = forms.ModelChoiceField(
+        queryset=Institution.objects.none(), empty_label=None,
+        widget=forms.Select(attrs={'class': 'form-select'}),
+    )
+    admission_class = forms.ChoiceField(
+        label='Class', widget=forms.Select(attrs={'class': 'form-select'}),
+    )
+    section = forms.CharField(
+        required=False, max_length=5,
+        help_text='Leave blank when roll numbers do not repeat between sections.',
+        widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'All sections'}),
+    )
+    field_order = ['institution', 'admission_class', 'section', 'excel_file']
+
+    def __init__(self, *args, institutions, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['institution'].queryset = institutions
+        labels = {label for institution in institutions for label in institution.get_class_list()}
+        self.fields['admission_class'].choices = _class_display_pairs(labels or range(1, 13))
+
+    def clean_section(self):
+        return self.cleaned_data['section'].strip()
+
+
 class TransferCertificateForm(forms.ModelForm):
     class Meta:
         model = TransferCertificate

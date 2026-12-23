@@ -1,0 +1,99 @@
+{% extends 'students/base.html' %}
+
+{% block title %}Update Student IDs - {{ block.super }}{% endblock %}
+
+{% block content %}
+{% for message in messages %}
+<div class="alert alert-{{ message.tags }}">{{ message }}</div>
+{% endfor %}
+
+<div class="page-header mb-3">
+    <div>
+        <h1>Update Student IDs by Roll</h1>
+        <div class="subtitle">
+            {% if plan %}{{ institution.name }} — Class {{ admission_class }}{% if section %} ({{ section }}){% endif %} — preview, nothing is saved yet
+            {% else %}রোল নম্বর অনুযায়ী একটি শ্রেণির সব শিক্ষার্থীর আইডি একসাথে বদলান{% endif %}
+        </div>
+    </div>
+</div>
+
+{% if not plan %}
+<div class="table-card p-4">
+    <div class="alert alert-info">
+        এক্সেল ফাইলে <strong>Roll No.</strong> ও <strong>ID No.</strong> কলাম থাকতে হবে; <strong>Student's Name</strong> থাকলে নাম মিলিয়ে দেখানো হবে।
+        আপলোড করলে আগে তালিকা দেখাবে, নিশ্চিত না করা পর্যন্ত কিছু বদলাবে না। শুধু আইডি বদলায় — নাম, রোল, মার্কস, ফি আগের মতোই থাকে।
+    </div>
+    <form method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit" class="btn btn-navy">Show Preview</button>
+        <a href="{% url 'student_list' %}" class="btn btn-outline-navy">Cancel</a>
+    </form>
+</div>
+{% else %}
+
+<div class="table-card p-4 mb-3">
+    <ul class="mb-3">
+        <li><strong>{{ plan.changes|length }}</strong> জনের আইডি বদলাবে{% if plan.unchanged %}; {{ plan.unchanged }} জনের আইডি আগে থেকেই ঠিক আছে{% endif %}</li>
+        {% if plan.name_differs %}<li class="text-danger"><strong>{{ plan.name_differs }}</strong> জনের নাম তালিকার নামের সাথে মেলে না (নিচে সবার উপরে, লাল)</li>{% endif %}
+        {% if plan.displaced %}<li><strong>{{ plan.displaced|length }}</strong> জন তালিকায় নেই, কিন্তু তালিকার একটি আইডি তাদের কাছে আছে — তারা নতুন খালি আইডি পাবে</li>{% endif %}
+        {% if plan.skipped %}<li><strong>{{ plan.skipped|length }}</strong>টি সারি বসানো যাবে না</li>{% endif %}
+        {% if plan.unlisted %}<li><strong>{{ plan.unlisted|length }}</strong> জন এই শ্রেণিতে আছে কিন্তু তালিকায় তাদের রোল নেই</li>{% endif %}
+    </ul>
+
+    <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="sheet" value="{{ sheet }}">
+        <input type="hidden" name="fingerprint" value="{{ plan.fingerprint }}">
+        {% if plan.name_differs %}
+        <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" name="names_checked" value="1" id="names-checked" required>
+            <label class="form-check-label" for="names-checked">নাম না মেলা {{ plan.name_differs }} জনকে দেখেছি; রোল অনুযায়ীই আইডি বসবে</label>
+        </div>
+        {% endif %}
+        {% if plan.changes %}<button type="submit" class="btn btn-navy">Update {{ plan.changes|length }} IDs</button>{% endif %}
+        <a href="{% url 'update_student_ids' %}?institution={{ institution.pk }}&admission_class={{ admission_class|urlencode }}&section={{ section|urlencode }}" class="btn btn-outline-navy">Choose Another File</a>
+    </form>
+</div>
+
+{% if plan.skipped %}
+<div class="table-card p-3 mb-3">
+    <h2 class="h6">বসানো যাবে না</h2>
+    <div class="table-responsive"><table class="table table-sm mb-0">
+        <thead><tr><th>Roll</th><th>ID on the list</th><th>Name on the list</th><th>Reason</th></tr></thead>
+        <tbody>{% for row in plan.skipped %}<tr><td>{{ row.roll }}</td><td>{{ row.student_id }}</td><td>{{ row.name }}</td><td>{{ row.reason }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+</div>
+{% endif %}
+
+{% if plan.displaced %}
+<div class="table-card p-3 mb-3">
+    <h2 class="h6">তালিকায় নেই, নতুন আইডি পাবে</h2>
+    <div class="table-responsive"><table class="table table-sm mb-0">
+        <thead><tr><th>Roll</th><th>Name</th><th>Section</th><th>Current ID</th><th>New ID</th></tr></thead>
+        <tbody>{% for row in plan.displaced %}<tr><td>{{ row.roll|default_if_none:"—" }}</td><td>{{ row.name }}{% if row.archived %} (archived){% endif %}</td><td>{{ row.section|default:"—" }}</td><td>{{ row.old_id }}</td><td><strong>{{ row.new_id }}</strong></td></tr>{% endfor %}</tbody>
+    </table></div>
+</div>
+{% endif %}
+
+{% if plan.unlisted %}
+<details class="table-card p-3 mb-3">
+    <summary>তালিকায় রোল নেই এমন {{ plan.unlisted|length }} জন</summary>
+    <div class="table-responsive"><table class="table table-sm mb-0">
+        <thead><tr><th>Roll</th><th>Name</th><th>Current ID</th></tr></thead>
+        <tbody>{% for row in plan.unlisted %}<tr><td>{{ row.roll|default_if_none:"—" }}</td><td>{{ row.name }}</td><td>{{ row.student_id }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+</details>
+{% endif %}
+
+{% if plan.changes %}
+<div class="table-card p-3">
+    <h2 class="h6">যাদের আইডি বদলাবে</h2>
+    <div class="table-responsive"><table class="table table-sm mb-0">
+        <thead><tr><th>Roll</th><th>Name in the software</th><th>Name on the list</th><th>Section</th><th>Current ID</th><th>New ID</th></tr></thead>
+        <tbody>{% for row in plan.changes %}<tr{% if row.name_differs %} class="table-danger"{% endif %}><td>{{ row.roll }}</td><td>{{ row.name }}</td><td>{{ row.list_name|default:"—" }}</td><td>{{ row.section|default:"—" }}</td><td>{{ row.old_id }}</td><td><strong>{{ row.new_id }}</strong></td></tr>{% endfor %}</tbody>
+    </table></div>
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}

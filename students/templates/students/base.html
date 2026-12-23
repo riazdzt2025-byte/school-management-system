@@ -288,6 +288,7 @@
             <a href="{% url 'class_section_summary' %}"><i class="bi bi-bar-chart-fill"></i> Reports</a>
             {% if perms.students.view_admissionapplication %}<a href="{% url 'admission_funnel_report' %}"><i class="bi bi-funnel-fill"></i> Admission Funnel</a>{% endif %}
             <a href="{% url 'import_students' %}"><i class="bi bi-file-earmark-spreadsheet"></i> Import Students</a>
+            {% if perms.students.change_student %}<a href="{% url 'update_student_ids' %}"><i class="bi bi-123"></i> Update Student IDs</a>{% endif %}
             {% if user.is_staff %}<a href="{% url 'audit_log_list' %}"><i class="bi bi-clock-history"></i> Audit Log</a>{% endif %}
             <a href="{% url 'student_list' %}"><i class="bi bi-award-fill"></i> Certificates</a>
             {% if perms.students.change_student %}<a href="{% url 'student_promotion' %}"><i class="bi bi-arrow-up-right-circle"></i> Promotion</a>{% endif %}
