@@ -114,7 +114,7 @@
         <a href="{% url 'import_students' %}" class="btn btn-outline-navy">📥 Import from Excel</a>
         {% endif %}
         {% if perms.students.change_student %}
-        <a href="{% url 'update_student_ids' %}?institution={{ institution.id|default:'' }}&admission_class={{ selected_class|default:'' }}&section={{ selected_section|default:'' }}" class="btn btn-outline-navy">🆔 Update IDs by Roll</a>
+        <a href="{% url 'update_student_ids' %}?institution={{ institution.id|default:'' }}&amp;admission_class={{ selected_class|default:''|urlencode }}&amp;section={{ selected_section|default:''|urlencode }}" class="btn btn-outline-navy">🆔 Update IDs by Roll</a>
         {% endif %}
         <a href="{% url 'download_student_list' %}?institution={{ institution.id|default:'' }}&admission_class={{ selected_class|default:'' }}&section={{ selected_section|default:'' }}&group={{ selected_group|default:'' }}&q={{ search_q|urlencode }}" class="btn btn-outline-navy">📥 Download Excel</a>
         {% if perms.students.view_student %}

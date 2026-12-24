@@ -8,7 +8,7 @@ from io import BytesIO
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 
-from .models import ExamMark, MARK_PARTS, Student, normalize_class_label
+from .models import AuditLog, ExamMark, MARK_PARTS, Student, normalize_class_label
 from .result_utils import (
     get_exam_students, get_exam_subjects, get_student_subject_ids, get_subject_marks,
     religion_paper_for, religion_subject_map,
@@ -30,10 +30,11 @@ PART_HEADER_ALIASES = {
 }
 
 GROUP_SHEET_SHORT = {'SCI': 'SC', 'BUS': 'BUS', 'HUM': 'HUM'}
+_BANGLA_DIGITS = str.maketrans('০১২৩৪৫৬৭৮৯', '0123456789')
 
 
 def _header_key(value):
-    return re.sub(r'\s+', ' ', str(value or '').strip().lower())
+    return re.sub(r'[\s_.-]+', ' ', str(value or '').strip().lower()).strip(' .:।')
 
 
 def _cell_text(value):
@@ -41,7 +42,7 @@ def _cell_text(value):
         return ''
     if isinstance(value, float) and value == int(value):
         return str(int(value))
-    return str(value).strip()
+    return str(value).strip().translate(_BANGLA_DIGITS)
 
 
 def marks_import_sheet_title(exam, subject):
@@ -177,26 +178,75 @@ def _norm_name(value):
     return re.sub(r'\s+', ' ', (value or '').strip().lower())
 
 
-def _lookup_student(row, columns, students_by_id, students_by_roll, students_by_roll_name):
+def _id_history():
+    """Known owners of IDs changed by the Office, without a separate migration.
+
+    An old ID can still identify its original student when it is unused and
+    had only one owner. If it was swapped/reused, an ID-only sheet is ambiguous.
+    """
+    historical = defaultdict(set)
+    for details in AuditLog.objects.filter(action='student_ids_updated_by_roll').values_list('details', flat=True).iterator():
+        if not isinstance(details, dict):
+            continue
+        for change in details.get('ids') or []:
+            if not isinstance(change, dict) or change.get('student') is None:
+                continue
+            for field in ('old', 'new'):
+                key = _cell_text(change.get(field)).lower()
+                if key:
+                    historical[key].add(change['student'])
+    return historical
+
+
+def _historical_student(student_id, history, students_by_pk):
+    key = student_id.lower()
+    owners = history.get(key, set())
+    if not owners:
+        return None
+    if len(owners) > 1:
+        raise ValueError('ID belonged to more than one student — use a current sheet with Roll and Name')
+    owner = next(iter(owners))
+    if owner not in students_by_pk or Student.objects.filter(student_id__iexact=student_id).exists():
+        return None
+    return students_by_pk[owner]
+
+
+def _lookup_student(row, columns, students_by_id, students_by_roll, students_by_roll_name, history, students_by_pk):
     """Find the exam student for this Excel row.
 
-    After a re-import the Student ID often changes while Roll + Name stay the
-    same. Prefer the current exam ID; if that ID is not on this roll, match
-    Roll + Name so a teacher-filled old sheet still imports.
+    The office can swap IDs between students. An ID that still exists can now
+    belong to somebody else, so a unique Roll + Name on the teacher's sheet
+    takes precedence over that stale ID. If roll/name and ID conflict without
+    an exact match, fail rather than assigning marks to the wrong student.
     """
     student_id = _cell_text(row[columns['id']]) if 'id' in columns and columns['id'] < len(row) else ''
-    if student_id:
-        student = students_by_id.get(student_id.lower())
-        if student:
-            return student, student_id
     roll_raw = _cell_text(row[columns['roll']]) if 'roll' in columns and columns['roll'] < len(row) else ''
     name = _cell_text(row[columns['name']]) if 'name' in columns and columns['name'] < len(row) else ''
-    if roll_raw.isdigit() and name:
-        matches = students_by_roll_name.get((int(roll_raw), _norm_name(name)), [])
+    student = students_by_id.get(student_id.lower()) if student_id else None
+    roll = int(roll_raw) if roll_raw.isdigit() else None
+    if roll is not None and name:
+        matches = students_by_roll_name.get((roll, _norm_name(name)), [])
         if len(matches) == 1:
             return matches[0], student_id or roll_raw
-    if roll_raw.isdigit() and not student_id:
-        matches = students_by_roll.get(int(roll_raw), [])
+        if student and _norm_name(student.name) == _norm_name(name):
+            return student, student_id  # The name still identifies them if their roll changed.
+        if student and student.roll_no != roll and students_by_roll.get(roll):
+            raise ValueError('ID and roll/name identify different students — download a fresh sheet')
+    if student:
+        if history.get(student_id.lower(), set()) - {student.pk}:
+            if name or roll is None or student.roll_no != roll or len(students_by_roll.get(roll, [])) != 1:
+                raise ValueError('ID was reassigned to another student — use a current sheet with Roll and Name')
+        if not name and roll is not None and student.roll_no != roll and students_by_roll.get(roll):
+            raise ValueError('ID and roll identify different students — add Name or download a fresh sheet')
+        return student, student_id
+    if student_id:
+        historical = _historical_student(student_id, history, students_by_pk)
+        if historical:
+            if roll is not None and historical.roll_no != roll and students_by_roll.get(roll):
+                raise ValueError('ID and roll identify different students — add Name or download a fresh sheet')
+            return historical, student_id
+    if roll is not None and not student_id:
+        matches = students_by_roll.get(roll, [])
         if len(matches) == 1:
             return matches[0], roll_raw
         if len(matches) > 1:
@@ -208,11 +258,13 @@ def _column_map(headers):
     mapped = {}
     for index, raw in enumerate(headers):
         key = _header_key(raw)
-        if key in {'roll', 'roll id', 'roll no', 'roll number', 'roll_no'}:
+        if key in {'roll', 'roll id', 'roll no', 'roll number', 'roll_no', 'রোল', 'রোল নং', 'রোল নম্বর'}:
             mapped.setdefault('roll', index)
-        elif key in {'id', 'student id', 'student_id'}:
+        elif key in {'id', 'id no', 'id number', 'student id', 'student id no', 'student id number',
+                    'student_id', 'আইডি', 'আই ডি', 'আইডি নং', 'আইডি নম্বর'}:
             mapped.setdefault('id', index)
-        elif key in {'name', 'student name'}:
+        elif key in {'name', 'student name', 'students name', "student's name", 'name of student',
+                    'নাম', 'শিক্ষার্থীর নাম'}:
             mapped.setdefault('name', index)
         elif key in {'marks', 'total', 'marks obtained'}:
             mapped.setdefault('marks', index)
@@ -273,12 +325,14 @@ def parse_subject_marks_sheet(sheet, exam, subject, students, group=None):
             if subject.pk in student_subject_ids.get(student.pk, set())
         ]
     students_by_id = {student.student_id.lower(): student for student in students if student.student_id}
+    students_by_pk = {student.pk: student for student in students}
     students_by_roll = defaultdict(list)
     students_by_roll_name = defaultdict(list)
     for student in students:
         if student.roll_no is not None:
             students_by_roll[int(student.roll_no)].append(student)
             students_by_roll_name[(int(student.roll_no), _norm_name(student.name))].append(student)
+    history = _id_history() if students_by_id else {}
 
     is_legacy = headers[:3] == ['student id', 'subject code', 'marks']
     if not is_legacy:
@@ -312,9 +366,13 @@ def parse_subject_marks_sheet(sheet, exam, subject, students, group=None):
                         f'this file is for {subject.name} ({subject.code}), not {subject_code}'
                     )
                 student = students_by_id.get(student_id.lower()) if student_id else None
+                if not student and student_id:
+                    student = _historical_student(student_id, history, students_by_pk)
                 if not student:
                     skipped += 1
                     continue
+                if history.get(student_id.lower(), set()) - {student.pk}:
+                    raise ValueError('ID was reassigned to another student — use a current sheet with Roll and Name')
                 if student.pk in seen:
                     raise ValueError('duplicate student row')
                 seen.add(student.pk)
@@ -327,7 +385,7 @@ def parse_subject_marks_sheet(sheet, exam, subject, students, group=None):
                 continue
 
             student, lookup = _lookup_student(
-                row, columns, students_by_id, students_by_roll, students_by_roll_name,
+                row, columns, students_by_id, students_by_roll, students_by_roll_name, history, students_by_pk,
             )
             if not student:
                 skipped += 1

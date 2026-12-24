@@ -148,6 +148,14 @@
     </a>
 </p>
 
+{% if perms.students.change_student %}
+<div class="card mb-4" id="student-id-guide"><div class="card-body">
+    <h2 class="h6"><i class="bi bi-person-vcard me-2"></i>অফিস: রোল অনুযায়ী শিক্ষার্থীর আইডি বদল</h2>
+    <p class="small text-muted mb-2">Office → <strong>Update Student IDs</strong> অথবা Students তালিকা থেকে <strong>Update IDs by Roll</strong> খুলুন। এক্সেলে <strong>Roll No.</strong> ও <strong>ID No.</strong> দিন; নাম থাকলে মিলিয়ে দেখাবে। আগে Preview দেখুন, তারপর নিশ্চিত করুন। একই রোল একাধিকবার থাকলে সেই সারিগুলো বাদ যাবে; অন্য বৈধ সারি আপডেট হবে। শুধু আইডি বদলায়; নম্বর, ফি ও অন্য রেকর্ড একই থাকে।</p>
+    <a href="{% url 'update_student_ids' %}" class="btn btn-outline-navy btn-sm">Update Student IDs</a>
+</div></div>
+{% endif %}
+
 {# ============================================================ #}
 {#  অ্যাডমিন/স্টাফদের জন্য — কোন বিভাগে কোন পারমিশন দেবেন      #}
 {# ============================================================ #}

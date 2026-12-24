@@ -82,6 +82,7 @@
         Sheet name like <em>{{ sheet_title }}</em>.
     </p>
     <p class="text-muted">The Excel file is built from the <strong>current</strong> Student List for this exam (class{% if exam.section %} / section {{ exam.section }}{% endif %}{% if exam.group or selected_group %} / group{% endif %}). When students join or leave, download a fresh file — do not reuse last term’s sheet.</p>
+    <p class="text-muted">If student IDs were changed or swapped, use <strong>Roll + Name</strong> to identify students. An ID-only sheet is rejected when that ID has belonged to another student.</p>
     <p class="text-muted">Leave a cell blank when the student did not sit that paper — blank is skipped, 0 is a real mark of zero. A mark above that part’s maximum rejects the whole file. Rows for students who have left are skipped.</p>
     <p class="fw-semibold mb-2">{{ total_students }} student(s) will be listed on the template right now:</p>
     <div class="table-responsive mb-3" style="max-height: 220px; overflow-y: auto;">
