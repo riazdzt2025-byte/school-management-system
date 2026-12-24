@@ -5928,7 +5928,10 @@ def update_student_ids(request):
                     request.POST.get('fingerprint', ''),
                 )
                 if applied:
-                    note = f"{len(plan['changes'])} student ID(s) updated for class {admission_class}."
+                    if plan['changes'] or plan['displaced']:
+                        note = f"{len(plan['changes'])} student ID(s) updated for class {admission_class}."
+                    else:
+                        note = f'No IDs needed updating for class {admission_class}.'
                     if plan['displaced']:
                         note += f" {len(plan['displaced'])} student(s) not on the list got a new ID."
                     if plan['skipped']:

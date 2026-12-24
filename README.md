@@ -31,6 +31,7 @@ Existing website: https://school-management-system-27mn.onrender.com/ (do not as
    - Character, Study, and Bonafide certificate workflow
    - Class/section student summary with gender counts
    - Student Excel import
+   - Update Student IDs by Roll from Excel (Office → Update Student IDs or the Students list): preview before saving, handle ID swaps, and skip repeated/unknown rolls without blocking valid rows
 - **Exam Module**
    - Exam and subject-wise bulk marks entry
    - Result sheet, summary, detail result, result card, and top-10 views
