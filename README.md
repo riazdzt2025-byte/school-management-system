@@ -98,7 +98,7 @@ Existing website: https://school-management-system-27mn.onrender.com/ (do not as
 - **Backend:** Python, Django 6.1
 - **Database:** SQLite (development)
 - **Frontend:** HTML, CSS, Bootstrap 5 (Django Templates)
-- **Deployment:** Render.com (Gunicorn)
+- **Deployment:** Render.com (Gunicorn) · Vercel (serverless — [`docs/VERCEL_DEPLOY_BN.md`](docs/VERCEL_DEPLOY_BN.md))
 - **Version Control:** Git & GitHub
 
 ## Screenshots
@@ -121,6 +121,7 @@ Existing website: https://school-management-system-27mn.onrender.com/ (do not as
 - [`docs/BACKUP_AND_RESTORE.md`](docs/BACKUP_AND_RESTORE.md) — backup runbook: what is backed up, how to back up/restore, retention.
 - [`docs/BACKUP_RESTORE_GUIDE.md`](docs/BACKUP_RESTORE_GUIDE.md) — operator guide: which command for which failure, backup / retention / encryption / off-box copy, drills, production restore.
 - [`docs/DATA_SAFETY_STATUS.md`](docs/DATA_SAFETY_STATUS.md) — what is protected against (app failure vs. database loss vs. accidental deletion vs. media loss), and what is verified locally versus still unverified in production.
+- [`docs/VERCEL_DEPLOY_BN.md`](docs/VERCEL_DEPLOY_BN.md) — **বাংলায়: Vercel-এ ডিপ্লয়** — `vercel.json`/`api/index.py` কীভাবে কাজ করে, Production (Neon + S3) বনাম Demo (`VERCEL_DEMO=1`) সেটআপ, environment variables, migrate, সীমাবদ্ধতা ও ট্রাবলশুটিং।
 - [`docs/FREE_TIER_MEDIA_STORAGE.md`](docs/FREE_TIER_MEDIA_STORAGE.md) — why `USE_S3` is needed on Render free tier and how to wire an S3-compatible bucket.
 - [`docs/OWNER_RENDER_OPS_TUTORIAL.md`](docs/OWNER_RENDER_OPS_TUTORIAL.md) — step-by-step owner tutorial for Render persistent disk / bucket / cron.
 - [`docs/PRODUCTION_CHECKLIST.md`](docs/PRODUCTION_CHECKLIST.md) — P0-7 live checklist before release.
@@ -195,6 +196,23 @@ tier expires after 30 days):
 
 Idle Neon computes suspend; Django's connection health checks are enabled so
 the first request after a cold start reconnects instead of erroring.
+
+### Deploy on Vercel (serverless, optional)
+
+Vercel runs the app as a Python serverless function (`api/index.py` +
+`vercel.json`), with two shapes chosen by environment variables:
+
+- **Production:** set `DATABASE_URL` (Neon/Vercel Postgres), `SECRET_KEY`,
+  `DEBUG=False` and the `USE_S3` bucket variables. Host/CSRF entries for the
+  rotating `*.vercel.app` URLs are added automatically from Vercel's own
+  `VERCEL_URL` / `VERCEL_BRANCH_URL` / `VERCEL_PROJECT_PRODUCTION_URL`.
+- **Demo:** set `VERCEL_DEMO=1` and no `DATABASE_URL` — a throwaway SQLite
+  database in `/tmp` is migrated and seeded with fictional rows per instance,
+  and every write is refused.
+
+Vercel has no persistent disk and no cron, so backups (`manage.py backup_data`,
+`scripts/backup_cron.sh`) cannot run there and uploads need S3. Full Bengali
+walkthrough: [`docs/VERCEL_DEPLOY_BN.md`](docs/VERCEL_DEPLOY_BN.md).
 
 ## Roadmap — portfolio status (2026-09-17, `main` @ ee2bc7b)
 

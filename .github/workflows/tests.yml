@@ -181,6 +181,29 @@ jobs:
           echo "$output" | grep -q 'students.E012' \
             || { echo "::error::deploy check failed without students.E012"; exit 1; }
 
+      # --- Vercel deployment config (docs/VERCEL_DEPLOY_BN.md) ----------------
+      # The serverless shape is easy to break silently: a bad vercel.json or a
+      # settings module that cannot pick production-vs-demo both produce a
+      # deployment that builds and then 500s on every page. Boot the Vercel
+      # settings in demo mode (no database, no secrets) and parse the config.
+      - name: Vercel deployment config
+        env:
+          DJANGO_SETTINGS_MODULE: school_system.vercel_settings
+          VERCEL: "1"
+          VERCEL_DEMO: "1"
+          DEBUG: "True"
+        run: |
+          python - <<'PY'
+          import json, pathlib
+          config = json.loads(pathlib.Path('vercel.json').read_text())
+          assert config['buildCommand'] == 'bash scripts/vercel_build.sh'
+          assert config['rewrites'][0]['destination'] == '/api/index.py'
+          assert 'staticfiles/**' in config['functions']['api/index.py']['includeFiles']
+          print('vercel.json OK')
+          PY
+          bash -n scripts/vercel_build.sh
+          python manage.py check
+
       - name: Run test suite (${{ matrix.name }})
         run: |
           # P1-10: point at the real Postgres service only for the postgres job;
