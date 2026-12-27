@@ -54,6 +54,45 @@ if not DEBUG:
     CSRF_COOKIE_SECURE = True
     SESSION_COOKIE_SAMESITE = 'Lax'
 
+# Vercel (serverless) — see docs/VERCEL_DEPLOY_BN.md.
+#
+# Vercel serves one project from several host names and rotates the deployment
+# one on every push, so a hard-coded ALLOWED_HOSTS entry goes stale immediately.
+# It publishes them as environment variables instead, all without a scheme:
+#
+#   VERCEL_URL                      this deployment (rotates every deploy)
+#   VERCEL_BRANCH_URL               the branch alias
+#   VERCEL_PROJECT_PRODUCTION_URL   the stable production domain
+#
+# They are read at request time, so previews work without touching settings.
+# VERCEL=1 is set by the platform itself, which is what turns the serverless
+# adjustments below on (and keeps them off on Render and on a laptop).
+ON_VERCEL = os.environ.get('VERCEL', '').strip() == '1'
+
+
+def vercel_hostnames(env=None):
+    """Host names a Vercel deployment is served from, in priority order.
+
+    Returns ``[]`` when nothing Vercel-shaped is configured. Only plain
+    host names are accepted: a value that is not a hostname (a URL path, a
+    wildcard) is dropped rather than trusted, because ALLOWED_HOSTS is the
+    Host-header validation that protects password-reset and absolute URLs.
+    """
+    env = os.environ if env is None else env
+    names = []
+    for key in ('VERCEL_PROJECT_PRODUCTION_URL', 'VERCEL_BRANCH_URL', 'VERCEL_URL'):
+        raw = (env.get(key) or '').strip().lower()
+        for prefix in ('https://', 'http://'):
+            if raw.startswith(prefix):
+                raw = raw[len(prefix):]
+        host = raw.split('/')[0].strip()
+        if not host or not re.fullmatch(r'[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?', host):
+            continue
+        if host not in names:
+            names.append(host)
+    return names
+
+
 # ALLOWED_HOSTS: comma-separated list via env var, e.g. "myapp.onrender.com,mydomain.com"
 _allowed_hosts = os.environ.get('ALLOWED_HOSTS', '')
 ALLOWED_HOSTS = [h.strip() for h in _allowed_hosts.split(',') if h.strip()]
@@ -64,11 +103,24 @@ _render_hostname = os.environ.get('RENDER_EXTERNAL_HOSTNAME', '').strip().lower(
 if re.fullmatch(r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.onrender\.com', _render_hostname):
     if _render_hostname not in ALLOWED_HOSTS:
         ALLOWED_HOSTS.append(_render_hostname)
+# Same rule for Vercel: trust the deployment's own host names, nothing else.
+if ON_VERCEL:
+    for _vercel_host in vercel_hostnames():
+        if _vercel_host not in ALLOWED_HOSTS:
+            ALLOWED_HOSTS.append(_vercel_host)
 ALLOWED_HOSTS = ALLOWED_HOSTS or ['*']
 # CSRF_TRUSTED_ORIGINS: comma-separated origins including scheme,
 # e.g. "https://myapp.onrender.com,https://*.e2b.app"
 _csrf_origins = os.environ.get('CSRF_TRUSTED_ORIGINS', '')
 CSRF_TRUSTED_ORIGINS = [o.strip() for o in _csrf_origins.split(',') if o.strip()]
+# Vercel terminates TLS for every deployment and every alias, so the matching
+# https origin has to be trusted or every form POST (login included) fails the
+# CSRF origin check with a 403.
+if ON_VERCEL:
+    for _vercel_host in vercel_hostnames():
+        _origin = f'https://{_vercel_host}'
+        if _origin not in CSRF_TRUSTED_ORIGINS:
+            CSRF_TRUSTED_ORIGINS.append(_origin)
 
 # HTTPS behind a reverse proxy (Render, Nginx, Caddy).
 #
@@ -83,8 +135,13 @@ CSRF_TRUSTED_ORIGINS = [o.strip() for o in _csrf_origins.split(',') if o.strip()
 # port would let a client spoof the scheme/host. On Render set
 # TRUST_FORWARDED_PROTO=True (and USE_X_FORWARDED_HOST=True so absolute URLs
 # use the public hostname).
-_TRUST_FORWARDED_PROTO = os.environ.get('TRUST_FORWARDED_PROTO', 'False') == 'True'
-USE_X_FORWARDED_HOST = os.environ.get('USE_X_FORWARDED_HOST', 'False') == 'True'
+#
+# Vercel is always the proxy: the function never sees a raw client connection
+# and the platform sets X-Forwarded-Proto/Host itself, so both default to on
+# there (still overridable with the same env vars).
+_proxy_default = 'True' if ON_VERCEL else 'False'
+_TRUST_FORWARDED_PROTO = os.environ.get('TRUST_FORWARDED_PROTO', _proxy_default) == 'True'
+USE_X_FORWARDED_HOST = os.environ.get('USE_X_FORWARDED_HOST', _proxy_default) == 'True'
 if _TRUST_FORWARDED_PROTO:
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
     # Safe only because the scheme is now known to be https at the proxy.
@@ -302,6 +359,13 @@ MEDIA_URL = media_public_url(MEDIA_CONFIG)
 # bucket, but the backup tooling still reads it, and the local default keeps
 # development working with no setup at all.
 MEDIA_ROOT = Path(os.environ.get('MEDIA_ROOT', str(BASE_DIR / 'media')))
+# On Vercel the container filesystem is read-only apart from /tmp, and /tmp is
+# per instance and wiped on every cold start. Point the filesystem backend at
+# /tmp so a demo deployment can still accept an upload without a 500 — but a
+# real installation must use the S3 block above (students.E012 refuses a
+# production deploy that serves photos from the local disk).
+if ON_VERCEL and MEDIA_BACKEND == 'filesystem':
+    MEDIA_ROOT = Path(os.environ.get('MEDIA_ROOT', '/tmp/vercel-media'))
 
 # DELETE_MEDIA_ON_PURGE: when a student is permanently purged (archive purge),
 # also delete their photo file from storage. Default True (delete); set to

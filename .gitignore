@@ -34,3 +34,6 @@ media_root/
 demo.sqlite3
 demo.sqlite3-*
 demo_media/
+
+# Vercel CLI project link (per-developer, never committed)
+.vercel/

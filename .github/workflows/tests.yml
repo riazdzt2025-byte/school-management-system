@@ -181,6 +181,42 @@ jobs:
           echo "$output" | grep -q 'students.E012' \
             || { echo "::error::deploy check failed without students.E012"; exit 1; }
 
+      # --- Vercel deployment config (docs/VERCEL_DEPLOY_BN.md) ----------------
+      # The serverless shape is easy to break silently: a bad vercel.json or a
+      # settings module that cannot pick production-vs-demo both produce a
+      # deployment that builds and then 500s on every page. Boot the Vercel
+      # settings in demo mode (no database, no secrets) and parse the config.
+      - name: Vercel deployment config
+        env:
+          DJANGO_SETTINGS_MODULE: school_system.vercel_settings
+          VERCEL: "1"
+          VERCEL_DEMO: "1"
+          DEBUG: "True"
+        run: |
+          # The Actions log CDN is unreachable from some review environments, so a
+          # failing command also reports its own output as a one-line annotation.
+          report() {
+            echo "::error::$1: $(printf '%s' "$2" | tail -n 15 | tr '\n' '|')"
+            exit 1
+          }
+          if ! out=$(python -c "import json,pathlib;c=json.loads(pathlib.Path('vercel.json').read_text());assert c['buildCommand']=='bash scripts/vercel_build.sh';assert c['rewrites'][0]['destination']=='/api/index.py';assert 'staticfiles/**' in c['functions']['api/index.py']['includeFiles'];print('vercel.json OK')" 2>&1); then
+            report 'vercel.json validation failed' "$out"
+          fi
+          echo "$out"
+          if ! out=$(bash -n scripts/vercel_build.sh 2>&1); then
+            report 'scripts/vercel_build.sh is not valid shell' "$out"
+          fi
+          # Boot the real entry point once: this is what migrates and seeds the
+          # demo database, and what would 500 on every page if it is broken.
+          if ! out=$(python -c "import api.index; print('api.index import OK')" 2>&1); then
+            report 'api/index.py failed to boot the app' "$out"
+          fi
+          echo "$out"
+          if ! out=$(python manage.py check 2>&1); then
+            report 'python manage.py check failed with the Vercel settings' "$out"
+          fi
+          echo "$out"
+
       - name: Run test suite (${{ matrix.name }})
         run: |
           # P1-10: point at the real Postgres service only for the postgres job;
