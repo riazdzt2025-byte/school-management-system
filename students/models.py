@@ -395,6 +395,15 @@ class Student(models.Model):
         validators=[validate_student_photo],
         help_text='JPG, PNG or GIF; 1 MB max; dimensions 300×300 to 4096×4096 px.',
     )
+    # Optional Google Drive link for the student photo. When Google Drive photo
+    # sync is enabled (GOOGLE_DRIVE_ENABLED), the uploaded photo is mirrored to
+    # the school's Drive folder and its web-view link is stored here. The local
+    # ``photo`` field remains the source of truth for printing; this link is a
+    # shareable copy kept in sync by students.drive_storage.
+    photo_drive_url = models.URLField(
+        max_length=500, blank=True, null=True,
+        help_text='Read-only share link to the photo on Google Drive, when sync is on.',
+    )
     is_archived = models.BooleanField(default=False)
     archived_at = models.DateTimeField(null=True, blank=True)
     archived_by = models.ForeignKey(
@@ -1208,6 +1217,59 @@ class ExamMark(models.Model):
 
     def __str__(self):
         return f"{self.student.name} - {self.subject.name} - {self.exam.name}: {self.marks_obtained}"
+
+
+class GateDutyRecord(models.Model):
+    """One student's gate-duty discipline note for one day.
+
+    Gate duty is the morning check a teacher does at the school gate: hair cut,
+    nails cut, belt worn, on time (not late), proper uniform. Each of those is a
+    simple yes/no observed on the spot, plus a free-text note for anything else.
+
+    The row is keyed by (institution, student, date) so a given student has at
+    most one discipline note per day -- re-saving the same day overwrites it
+    rather than creating a duplicate. Reports roll these up by week, month and
+    year for the whole institution (or a class/section) without any separate
+    aggregation table.
+    """
+    institution = models.ForeignKey(
+        Institution, on_delete=models.CASCADE, related_name='gate_duty_records',
+    )
+    student = models.ForeignKey(
+        Student, on_delete=models.CASCADE, related_name='gate_duty_records',
+    )
+    date = models.DateField()
+
+    # Observed discipline flags. ``True`` = the requirement WAS met (hair cut,
+    # nails cut, belt worn, on time, uniform OK). A blank/``None`` means the
+    # teacher did not record that item that day, which is distinct from a known
+    # failure. We store them nullable so a quick gate check can record only the
+    # items the teacher actually looked at.
+    hair_cut = models.BooleanField(null=True, blank=True)
+    nails_cut = models.BooleanField(null=True, blank=True)
+    belt = models.BooleanField(null=True, blank=True)
+    on_time = models.BooleanField(null=True, blank=True)
+    uniform_ok = models.BooleanField(null=True, blank=True)
+    note = models.CharField(max_length=255, blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='gate_duty_records_created',
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['institution', 'student', 'date'],
+                name='unique_gate_duty_per_student_day',
+            ),
+        ]
+        ordering = ['-date', 'student__roll_no', 'student__name']
+
+    def __str__(self):
+        return f"Gate duty {self.student.name} on {self.date}"
 
 
 class MarkCorrectionRequest(models.Model):

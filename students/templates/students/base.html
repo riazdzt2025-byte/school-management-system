@@ -283,6 +283,7 @@
         <div class="flyout">
             <a href="{% url 'admission_application_list' %}"><i class="bi bi-file-earmark-person-fill"></i> Admission</a>
             <a href="{% url 'student_list' %}"><i class="bi bi-people-fill"></i> Students</a>
+            {% if perms.students.view_student %}<a href="{% url 'gate_duty_entry' %}"><i class="bi bi-door-open-fill"></i> Gate Duty</a>{% endif %}
             {% if perms.students.view_subjectrequirement %}<a href="{% url 'subject_requirement_list' %}"><i class="bi bi-journal-bookmark-fill"></i> Subject Assignments</a>{% endif %}
             {% if perms.students.change_subject %}<a href="{% url 'mark_evaluation_settings' %}"><i class="bi bi-sliders"></i> Mark Evaluation</a>{% endif %}
             <a href="{% url 'class_section_summary' %}"><i class="bi bi-bar-chart-fill"></i> Reports</a>

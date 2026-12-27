@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views, signup, ops_views
+from . import views, signup, ops_views, gate_duty, marks_grid
 
 urlpatterns = [
     path('signup/', signup.signup, name='signup'),
@@ -58,6 +58,8 @@ urlpatterns = [
     path('exams/<int:pk>/select-subject/', views.select_marks_subject, name='select_marks_subject'),
     path('exams/<int:pk>/marks/<int:subject_pk>/', views.enter_marks, name='enter_marks'),
     path('marks/start/', views.start_entering_marks, name='start_entering_marks'),
+    # One-page mark sheet: every subject of the exam in one grid
+    path('exams/<int:pk>/marks/sheet/', marks_grid.marks_grid_entry, name='marks_grid_entry'),
     path('exams/<int:pk>/marks/import/', views.import_exam_marks, name='import_exam_marks'),
     path('exams/<int:pk>/marks/import/template/', views.download_marks_import_template, name='download_marks_import_template'),
     path('exams/<int:pk>/seat-plan/', views.seat_plan_list, name='seat_plan_list'),
@@ -185,6 +187,10 @@ path('reports/class-section-summary/', views.class_section_summary, name='class_
     path('sms/templates/add/', views.add_sms_template, name='add_sms_template'),
     path('sms/templates/<int:pk>/edit/', views.edit_sms_template, name='edit_sms_template'),
     path('sms/templates/<int:pk>/delete/', views.delete_sms_template, name='delete_sms_template'),
+
+    # Gate duty: daily discipline notes (hair, nails, belt, late, uniform)
+    path('gate-duty/', gate_duty.gate_duty_entry, name='gate_duty_entry'),
+    path('gate-duty/report/', gate_duty.gate_duty_report, name='gate_duty_report'),
 
     # Class routine (রুটিন)
     path('routine/', views.routine_grid, name='routine_grid'),

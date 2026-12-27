@@ -1,0 +1,165 @@
+{% extends 'students/base.html' %}
+
+{% block title %}Gate Duty - {{ block.super }}{% endblock %}
+
+{% block extra_style %}
+    .gd-big { font-size: 1.1rem; padding: 12px 14px; }
+    .gd-choice .btn { min-width: 0; flex: 1 1 0; padding: 10px 4px; font-size: .95rem; }
+    .gd-row { border-bottom: 1px solid #eef1f5; padding: 10px 0; }
+    .gd-pill { font-size: .75rem; border-radius: 999px; padding: 2px 8px; }
+    .gd-hist td, .gd-hist th { padding: 6px 8px; }
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Gate Duty</h1>
+        <div class="subtitle">গেইট ডিউটি — চুল, নখ, বেল্ট, লেট, পোশাক</div>
+    </div>
+    <div>
+        <a href="{% url 'gate_duty_report' %}" class="btn btn-outline-navy btn-sm">
+            <i class="bi bi-bar-chart-fill me-1"></i>রিপোর্ট
+        </a>
+    </div>
+</div>
+
+{% if messages %}
+    {% for message in messages %}<div class="alert alert-{{ message.tags }} py-2">{{ message }}</div>{% endfor %}
+{% endif %}
+
+{# Step 1: roll number lookup — big input for phones #}
+<div class="table-card p-3 mb-3">
+    <form method="get" class="row g-2 align-items-center">
+        <div class="col-8 col-md-4">
+            <input type="text" inputmode="numeric" name="roll" value="{{ roll }}"
+                   class="form-control gd-big" placeholder="রোল নম্বর" autofocus autocomplete="off">
+        </div>
+        <div class="col-4 col-md-auto">
+            <button type="submit" class="btn btn-navy gd-big w-100">খুঁজুন</button>
+        </div>
+    </form>
+
+    {% if roll %}
+        {% if matches %}
+        <div class="mt-3">
+            <div class="text-muted small mb-1">রোল {{ roll }} — {{ matches|length }} জন শিক্ষার্থী</div>
+            {% for s in matches %}
+            <a href="?roll={{ roll }}&student={{ s.pk }}"
+               class="btn {% if student and student.pk == s.pk %}btn-navy{% else %}btn-outline-navy{% endif %} w-100 text-start mb-2 gd-big">
+                <strong>{{ s.name }}</strong>
+                <span class="small opacity-75">— শ্রেণি {{ s.admission_class }}{% if s.section %} ({{ s.section }}){% endif %}</span>
+            </a>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="alert alert-warning mt-3 mb-0">এই রোল নম্বরের কোনো সক্রিয় শিক্ষার্থী পাওয়া যায়নি।</div>
+        {% endif %}
+    {% endif %}
+</div>
+
+{% if student %}
+{# Step 2: today's input — shown before the report #}
+<div class="table-card p-3 mb-3">
+    <h2 class="h5 mb-1">{{ student.name }}</h2>
+    <div class="text-muted small mb-3">শ্রেণি {{ student.admission_class }}{% if student.section %} ({{ student.section }}){% endif %} · রোল {{ student.roll_no|default:"-" }}</div>
+
+    <form method="post" action="?roll={{ roll }}&student={{ student.pk }}&month={{ month_value }}">
+        {% csrf_token %}
+        <input type="hidden" name="roll" value="{{ roll }}">
+        <input type="hidden" name="student" value="{{ student.pk }}">
+        <input type="hidden" name="month" value="{{ month_value }}">
+        <div class="mb-2">
+            <label class="form-label small fw-semibold mb-1">তারিখ</label>
+            <input type="date" name="date" value="{{ today|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}" class="form-control gd-big">
+        </div>
+
+        {% for row in item_rows %}
+        <div class="gd-row">
+            <div class="fw-semibold mb-1">{{ row.label }}</div>
+            <div class="btn-group w-100 gd-choice" role="group">
+                <input type="radio" class="btn-check" name="{{ row.field }}" id="{{ row.field }}-ok" value="1" {% if row.state == 'ok' %}checked{% endif %}>
+                <label class="btn btn-outline-success" for="{{ row.field }}-ok">ঠিক আছে</label>
+
+                <input type="radio" class="btn-check" name="{{ row.field }}" id="{{ row.field }}-bad" value="0" {% if row.state == 'bad' %}checked{% endif %}>
+                <label class="btn btn-outline-danger" for="{{ row.field }}-bad">সমস্যা</label>
+
+                <input type="radio" class="btn-check" name="{{ row.field }}" id="{{ row.field }}-none" value="" {% if row.state == 'none' %}checked{% endif %}>
+                <label class="btn btn-outline-secondary" for="{{ row.field }}-none">বাদ</label>
+            </div>
+        </div>
+        {% endfor %}
+
+        <div class="mt-3">
+            <label class="form-label small fw-semibold mb-1">অন্য মন্তব্য (ঐচ্ছিক)</label>
+            <input type="text" name="note" maxlength="255" class="form-control gd-big" value="{{ today_note }}">
+        </div>
+        <button type="submit" class="btn btn-navy gd-big w-100 mt-3"><i class="bi bi-check2-circle me-1"></i>সেভ করুন</button>
+    </form>
+</div>
+
+{# Step 3: this month's record #}
+<div class="table-card p-3 mb-3">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+        <a class="btn btn-outline-secondary btn-sm" href="?roll={{ roll }}&student={{ student.pk }}&month={{ prev_month }}">&larr; আগের মাস</a>
+        <form method="get" class="d-flex gap-1">
+            <input type="hidden" name="roll" value="{{ roll }}">
+            <input type="hidden" name="student" value="{{ student.pk }}">
+            <input type="month" name="month" value="{{ month_value }}" class="form-control form-control-sm" onchange="this.form.submit()">
+        </form>
+        <a class="btn btn-outline-secondary btn-sm" href="?roll={{ roll }}&student={{ student.pk }}&month={{ next_month }}">পরের মাস &rarr;</a>
+    </div>
+
+    <h3 class="h6 mb-2">{{ month_label|date:"F Y" }} — {{ month_summary.days }} দিন, মোট সমস্যা {{ month_summary.total_problems }}</h3>
+    <div class="table-responsive">
+        <table class="table table-sm mb-2">
+            <tbody>
+                {% for label, count in items_summary %}
+                <tr><td>{{ label }}</td><td class="text-end fw-semibold {% if count %}text-danger{% endif %}">{{ count }} বার</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if records %}
+    <div class="table-responsive">
+        <table class="table table-sm align-middle">
+            <thead><tr><th>তারিখ</th><th>চুল</th><th>নখ</th><th>বেল্ট</th><th>সময়</th><th>পোশাক</th><th>মন্তব্য</th></tr></thead>
+            <tbody>
+            {% for r in records %}
+                <tr>
+                    <td class="text-nowrap">{{ r.date|date:"d/m" }}</td>
+                    {% for state in r.cells %}
+                    <td>{% if state == 'ok' %}<span class="text-success">✓</span>{% elif state == 'bad' %}<span class="text-danger">✗</span>{% else %}<span class="text-muted">-</span>{% endif %}</td>
+                    {% endfor %}
+                    <td class="small">{{ r.note }}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="text-muted small">এই মাসে কোনো গেইট ডিউটি লেখা হয়নি।</div>
+    {% endif %}
+</div>
+
+{# Earlier months at a glance #}
+<div class="table-card p-3 mb-3">
+    <h3 class="h6 mb-2">আগের মাসগুলো</h3>
+    <div class="table-responsive">
+        <table class="table table-sm gd-hist mb-0">
+            <thead><tr><th>মাস</th><th>দিন</th><th>মোট সমস্যা</th><th></th></tr></thead>
+            <tbody>
+            {% for h in history %}
+                <tr>
+                    <td>{{ h.label|date:"F Y" }}</td>
+                    <td>{{ h.days }}</td>
+                    <td class="{% if h.problems %}text-danger fw-semibold{% endif %}">{{ h.problems }}</td>
+                    <td class="text-end"><a href="?roll={{ roll }}&student={{ student.pk }}&month={{ h.value }}">দেখুন</a></td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
