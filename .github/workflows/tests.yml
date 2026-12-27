@@ -193,16 +193,23 @@ jobs:
           VERCEL_DEMO: "1"
           DEBUG: "True"
         run: |
-          python - <<'PY'
-          import json, pathlib
-          config = json.loads(pathlib.Path('vercel.json').read_text())
-          assert config['buildCommand'] == 'bash scripts/vercel_build.sh'
-          assert config['rewrites'][0]['destination'] == '/api/index.py'
-          assert 'staticfiles/**' in config['functions']['api/index.py']['includeFiles']
-          print('vercel.json OK')
-          PY
-          bash -n scripts/vercel_build.sh
-          python manage.py check
+          # The Actions log CDN is unreachable from some review environments, so a
+          # failing command also reports its own output as a one-line annotation.
+          report() {
+            echo "::error::$1: $(printf '%s' "$2" | tail -n 15 | tr '\n' '|')"
+            exit 1
+          }
+          if ! out=$(python -c "import json,pathlib;c=json.loads(pathlib.Path('vercel.json').read_text());assert c['buildCommand']=='bash scripts/vercel_build.sh';assert c['rewrites'][0]['destination']=='/api/index.py';assert 'staticfiles/**' in c['functions']['api/index.py']['includeFiles'];print('vercel.json OK')" 2>&1); then
+            report 'vercel.json validation failed' "$out"
+          fi
+          echo "$out"
+          if ! out=$(bash -n scripts/vercel_build.sh 2>&1); then
+            report 'scripts/vercel_build.sh is not valid shell' "$out"
+          fi
+          if ! out=$(python manage.py check 2>&1); then
+            report 'python manage.py check failed with the Vercel settings' "$out"
+          fi
+          echo "$out"
 
       - name: Run test suite (${{ matrix.name }})
         run: |
