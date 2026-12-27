@@ -20,6 +20,12 @@
     {% for message in messages %}<div class="alert alert-{{ message.tags }}">{{ message }}</div>{% endfor %}
 {% endif %}
 
+<div class="d-flex justify-content-end mb-2">
+    <a href="{% url 'marks_grid_entry' exam.pk %}{% if selected_group %}?group={{ selected_group }}{% endif %}" class="btn btn-navy btn-sm">
+        <i class="bi bi-table me-1"></i>সব বিষয় একসাথে (Mark Sheet)
+    </a>
+</div>
+
 {% if exam.is_special %}
 <div class="alert alert-info small">
     <strong>Special exam</strong> — candidates and papers were picked when this exam was created,

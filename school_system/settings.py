@@ -503,4 +503,12 @@ if LOCAL_SERVER:
 # the browser's own error. It caches NOTHING but that one page: no student data,
 # no HTML pages, no API responses are ever stored on the device.
 OFFLINE_SHELL_ENABLED = _env_flag('OFFLINE_SHELL', default=False)
+
+# Google Drive photo mirror (students.drive_storage). Off by default; when on,
+# each uploaded student photo is copied to the school's Drive folder and its
+# share link is stored on Student.photo_drive_url. See .env.example.
+GOOGLE_DRIVE_ENABLED = _env_flag('GOOGLE_DRIVE_ENABLED', default=False)
+GOOGLE_DRIVE_FOLDER_ID = os.environ.get('GOOGLE_DRIVE_FOLDER_ID', '')
+GOOGLE_DRIVE_CREDENTIALS_JSON = os.environ.get('GOOGLE_DRIVE_CREDENTIALS_JSON', '')
+GOOGLE_DRIVE_CREDENTIALS_FILE = os.environ.get('GOOGLE_DRIVE_CREDENTIALS_FILE', '')
 OFFLINE_SHELL_URL = '/offline/'

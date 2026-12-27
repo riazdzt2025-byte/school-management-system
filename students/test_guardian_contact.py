@@ -695,7 +695,12 @@ class LegacyContactDropMigrationTests(TransactionTestCase):
 
         try:
             # Forward through 0040 (archive + drop) and 0041 (required).
-            self._migrate('0041_student_guardian_contact_required')
+            executor = self._migrate('0041_student_guardian_contact_required')
+            # Read with the historical model at 0041: later migrations add
+            # columns (e.g. 0064 photo_drive_url) that do not exist yet here.
+            state = executor.loader.project_state(
+                [('students', '0041_student_guardian_contact_required')])
+            Student = state.apps.get_model('students', 'Student')
 
             # The blank guardian number was backfilled from the legacy
             # column; the conflicting guardian number was NOT overwritten.

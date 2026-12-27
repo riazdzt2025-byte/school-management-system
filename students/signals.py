@@ -32,6 +32,31 @@ def _queue_replaced_photo(sender, instance, created=False, raw=False, using='def
     del instance._previous_photo_name
 
 
+def _sync_photo_to_drive(sender, instance, created=False, raw=False, using='default', update_fields=None, **kwargs):
+    """After a student is saved, mirror a new/changed photo to Google Drive.
+
+    Runs only when Drive sync is enabled. A failed upload is swallowed by the
+    helper (it logs and returns ``False``) so it can never break the request
+    that saved the photo. We skip the very first create when no photo was
+    attached yet, and skip when the photo field was not among the saved fields.
+    """
+    from django.conf import settings as _settings
+    if raw or not getattr(_settings, 'GOOGLE_DRIVE_ENABLED', False):
+        return
+    if update_fields is not None and 'photo' not in update_fields:
+        return
+    photo = getattr(instance, 'photo', None)
+    if not photo:
+        return
+    # Only sync when the photo actually changed (new upload), to avoid re-pushing
+    # the same file on every unrelated edit. The helper also short-circuits when
+    # a Drive link is already stored.
+    if getattr(photo, '_committed', False) and instance.photo_drive_url:
+        return
+    from .drive_storage import sync_student_photo_to_drive
+    sync_student_photo_to_drive(instance)
+
+
 def _queue_hard_deleted_photo(sender, instance, using='default', **kwargs):
     """Queue the storage delete for a hard-deleted row.
 
@@ -55,6 +80,11 @@ post_save.connect(
     _queue_replaced_photo,
     sender=Student,
     dispatch_uid='students.queue_replaced_photo',
+)
+post_save.connect(
+    _sync_photo_to_drive,
+    sender=Student,
+    dispatch_uid='students.sync_photo_to_drive',
 )
 post_delete.connect(
     _queue_hard_deleted_photo,

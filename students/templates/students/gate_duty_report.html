@@ -1,0 +1,91 @@
+{% extends 'students/base.html' %}
+
+{% block title %}Gate Duty Report - {{ block.super }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Gate Duty Report</h1>
+        <div class="subtitle">{{ label }}{% if class_name %} · শ্রেণি {{ class_name }}{% endif %}</div>
+    </div>
+    <div>
+        <a href="{% url 'gate_duty_entry' %}" class="btn btn-outline-navy btn-sm"><i class="bi bi-arrow-left me-1"></i>ইনপুট পেজ</a>
+    </div>
+</div>
+
+<div class="table-card p-3 mb-3">
+    <form method="get" class="row g-2 align-items-end">
+        <div class="col-6 col-md-auto">
+            <label class="form-label small fw-semibold mb-1">সময়কাল</label>
+            <select name="period" class="form-select form-select-sm" onchange="this.form.submit()">
+                <option value="week" {% if period == 'week' %}selected{% endif %}>সাপ্তাহিক</option>
+                <option value="month" {% if period == 'month' %}selected{% endif %}>মাসিক</option>
+                <option value="year" {% if period == 'year' %}selected{% endif %}>বার্ষিক</option>
+            </select>
+        </div>
+        <div class="col-6 col-md-auto">
+            <label class="form-label small fw-semibold mb-1">তারিখ (যেকোনো দিন)</label>
+            <input type="date" name="date" value="{{ anchor }}" class="form-control form-control-sm" onchange="this.form.submit()">
+        </div>
+        <div class="col-6 col-md-auto">
+            <label class="form-label small fw-semibold mb-1">শ্রেণি (ঐচ্ছিক)</label>
+            <input type="text" name="admission_class" value="{{ class_name }}" class="form-control form-control-sm" placeholder="যেমন 9" style="width:110px">
+        </div>
+        <div class="col-auto">
+            <button type="submit" class="btn btn-navy btn-sm">দেখুন</button>
+        </div>
+        <div class="col-auto ms-md-auto d-flex gap-1">
+            <a class="btn btn-outline-secondary btn-sm" href="?period={{ period }}&date={{ prev_date }}&admission_class={{ class_name|urlencode }}">&larr; আগের</a>
+            {% if next_date %}<a class="btn btn-outline-secondary btn-sm" href="?period={{ period }}&date={{ next_date }}&admission_class={{ class_name|urlencode }}">পরের &rarr;</a>{% endif %}
+        </div>
+    </form>
+</div>
+
+<div class="table-card p-3">
+    {% if rows %}
+    <div class="table-responsive">
+        <table class="table table-sm align-middle">
+            <thead>
+                <tr>
+                    <th>#</th><th>নাম</th><th>শ্রেণি</th><th>রোল</th><th>দিন</th>
+                    <th>চুল</th><th>নখ</th><th>বেল্ট</th><th>লেট</th><th>পোশাক</th><th>মোট</th><th>মন্তব্য</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for row in rows %}
+                <tr>
+                    <td>{{ forloop.counter }}</td>
+                    <td><strong>{{ row.student__name }}</strong></td>
+                    <td>{{ row.student__admission_class }}{% if row.student__section %} ({{ row.student__section }}){% endif %}</td>
+                    <td>{{ row.student__roll_no|default:"-" }}</td>
+                    <td>{{ row.days }}</td>
+                    <td class="{% if row.hair_bad %}text-danger fw-semibold{% endif %}">{{ row.hair_bad }}</td>
+                    <td class="{% if row.nails_bad %}text-danger fw-semibold{% endif %}">{{ row.nails_bad }}</td>
+                    <td class="{% if row.belt_bad %}text-danger fw-semibold{% endif %}">{{ row.belt_bad }}</td>
+                    <td class="{% if row.late %}text-danger fw-semibold{% endif %}">{{ row.late }}</td>
+                    <td class="{% if row.uniform_bad %}text-danger fw-semibold{% endif %}">{{ row.uniform_bad }}</td>
+                    <td class="fw-bold">{{ row.total }}</td>
+                    <td>{{ row.notes }}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+            <tfoot>
+                <tr class="fw-bold">
+                    <td colspan="4">মোট</td>
+                    <td>{{ totals.days }}</td>
+                    <td>{{ totals.hair_bad }}</td>
+                    <td>{{ totals.nails_bad }}</td>
+                    <td>{{ totals.belt_bad }}</td>
+                    <td>{{ totals.late }}</td>
+                    <td>{{ totals.uniform_bad }}</td>
+                    <td>{{ totals.total }}</td>
+                    <td>{{ totals.notes }}</td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+    {% else %}
+    <div class="text-muted">এই সময়কালে কোনো গেইট ডিউটি রেকর্ড নেই।</div>
+    {% endif %}
+</div>
+{% endblock %}
