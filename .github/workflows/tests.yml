@@ -206,6 +206,12 @@ jobs:
           if ! out=$(bash -n scripts/vercel_build.sh 2>&1); then
             report 'scripts/vercel_build.sh is not valid shell' "$out"
           fi
+          # Boot the real entry point once: this is what migrates and seeds the
+          # demo database, and what would 500 on every page if it is broken.
+          if ! out=$(python -c "import api.index; print('api.index import OK')" 2>&1); then
+            report 'api/index.py failed to boot the app' "$out"
+          fi
+          echo "$out"
           if ! out=$(python manage.py check 2>&1); then
             report 'python manage.py check failed with the Vercel settings' "$out"
           fi

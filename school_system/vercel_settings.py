@@ -56,6 +56,10 @@ if DEMO_MODE:
     DEMO_DATABASE_PATH = Path(
         os.environ.get('VERCEL_DEMO_DB', '/tmp/vercel-demo/demo.sqlite3')
     )
+    # SQLite cannot create its own directory, and Django's system checks open
+    # the configured database. Without this, a bare `manage.py check` in demo
+    # mode fails with "unable to open database file" instead of bootstrapping.
+    DEMO_DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.sqlite3',
